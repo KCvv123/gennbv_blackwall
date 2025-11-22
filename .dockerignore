@@ -1,0 +1,31 @@
+# Ignore the local Isaac Lab installation (provided by base image)
+IsaacLab/
+isaaclab/
+
+# Version control
+.git/
+.gitignore
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
+env_isaaclab/
+
+# IDE settings
+.vscode/
+.idea/
+
+# Logs and outputs
+logs/
+runs/
+*.log
+
+# Temporary files
+tmp/
+.DS_Store

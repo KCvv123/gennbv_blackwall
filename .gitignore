@@ -115,4 +115,4 @@ log
 *.urdf
 
 data_gennbv/*
-wandb
+wandbIsaacLab/
