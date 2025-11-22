@@ -16,6 +16,7 @@ app_launcher = AppLauncher(args_cli)
 simulation_app = app_launcher.app
 
 # Import extensions after launching app
+print("[INFO] App launched. Importing extensions...", flush=True)
 import torch
 from isaaclab.envs import ManagerBasedRLEnv
 from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
@@ -27,6 +28,7 @@ def main():
     env_cfg.scene.num_envs = args_cli.num_envs
     
     # Create environment
+    print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...", flush=True)
     env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
     
     # Reset environment
