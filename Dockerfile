@@ -1,5 +1,5 @@
-# Base image from Isaac Lab
-ARG ISAACLAB_IMAGE=ghcr.io/isaac-sim/isaac-lab:latest
+# Base image from local build (see Deployment Guide)
+ARG ISAACLAB_IMAGE=isaac-lab-base:latest
 FROM ${ISAACLAB_IMAGE} AS base
 
 # Set working directory

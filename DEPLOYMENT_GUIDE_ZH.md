@@ -47,7 +47,28 @@ rsync -av --exclude='IsaacLab' --exclude='.git' --exclude='logs' GenNBV/ user@yo
 
 在伺服器上進入 `GenNBV` 目錄後，執行以下步驟：
 
-### 步驟 1: 構建 Docker 映像檔
+### 步驟 0: 建立 Isaac Lab 基礎映像檔 (必要)
+由於官方映像檔需要權限，最簡單的方法是直接用您 Server 上的 `IsaacLab` 原始碼來建立基礎映像檔。
+
+1.  進入 IsaacLab 目錄：
+    ```bash
+    cd ~/GenNBV/IsaacLab
+    ```
+2.  建立基礎映像檔 (這會花一點時間下載 Isaac Sim)：
+    ```bash
+    # 使用官方提供的腳本建立 base image
+    python docker/container.py start
+    ```
+    *   注意：這個指令會建立並啟動容器。
+    *   當您看到進入容器的 Shell (類似 `root@...:/workspace/isaaclab#`) 後，請輸入 `exit` 退出。
+    *   這時候 `isaac-lab-base:latest` 這個映像檔就已經建立好了！
+
+3.  回到 GenNBV 目錄：
+    ```bash
+    cd ~/GenNBV
+    ```
+
+### 步驟 1: 構建專案映像檔
 這會根據 `Dockerfile` 建立一個包含您所有代碼和依賴的環境。
 ```bash
 docker build -t gennbv-lab .
@@ -67,6 +88,14 @@ docker run --gpus all -it --rm \
 *   `--gpus all`: 讓容器使用所有 GPU。
 *   `-v $(pwd):/workspace/GenNBV`: 將伺服器當前目錄掛載到容器內。這樣訓練產生的 log 或模型權重會直接保存在伺服器硬碟上，不會隨容器消失。
 *   `--headless`: 在沒有螢幕的伺服器模式下運行。
+
+    ```
+
+### 步驟 3: 清除憑證 (安全起見)
+如果您是與他人共用此 Linux 帳號，建議在 build 完之後登出，以免他人使用您的 Token：
+```bash
+docker logout ghcr.io
+```
 
 ## 常見問題
 
