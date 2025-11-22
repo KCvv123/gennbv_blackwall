@@ -1,6 +1,7 @@
 import argparse
 import torch
 import os
+import time
 import isaacsim
 from isaaclab.app import AppLauncher
 
@@ -45,7 +46,18 @@ def main():
     
     # Run for a few steps
     print("Running evaluation steps...")
+    start_time = time.time()
+    
+    # Create CSV for metrics
+    import csv
+    csv_path = os.path.join(args_cli.output_dir, "eval_metrics.csv")
+    csv_file = open(csv_path, mode='w', newline='')
+    csv_writer = csv.writer(csv_file)
+    csv_writer.writerow(["step", "duration_seconds"])
+
     for i in range(20):
+        step_start = time.time()
+        
         # Random actions
         actions = torch.zeros((env.num_envs, 4), device=env.device) 
         # Move up slightly
@@ -112,6 +124,17 @@ def main():
                 pose_path = os.path.join(poses_dir, f"env{env_idx}_step{i:04d}.npy")
                 np.save(pose_path, pose_data)
                 
+        step_end = time.time()
+        duration = step_end - step_start
+        print(f"Step {i} completed in {duration:.4f}s")
+        csv_writer.writerow([i, duration])
+        
+    csv_file.close()
+    total_time = time.time() - start_time
+    print(f"Evaluation complete. Total time: {total_time:.2f}s")
+    print(f"Average time per step: {total_time/20:.4f}s")
+    print(f"Metrics saved to {csv_path}")
+
     # Save data for visualization
     print("Saving visualization data...")
     

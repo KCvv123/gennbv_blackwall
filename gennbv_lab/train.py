@@ -1,5 +1,6 @@
 import argparse
 import sys
+import time
 import isaacsim # Required to set up paths
 from isaaclab.app import AppLauncher
 
@@ -33,6 +34,21 @@ def main():
     
     # Training loop (placeholder)
     print("Starting training loop...")
+    start_time = time.time()
+    step_start_time = start_time
+    
+    # Open CSV for logging
+    import csv
+    csv_path = "training_metrics.csv"
+    csv_file = open(csv_path, mode='w', newline='')
+    csv_writer = csv.writer(csv_file)
+    csv_writer.writerow(["step", "reward_mean", "fps", "time_elapsed"])
+    
+    # Create checkpoints directory
+    import os
+    checkpoints_dir = "checkpoints"
+    os.makedirs(checkpoints_dir, exist_ok=True)
+    
     for i in range(100):
         # Sample random actions
         actions = torch.rand((env.num_envs, 4), device=env.device) * 2 - 1
@@ -41,7 +57,42 @@ def main():
         obs, rew, terminated, truncated, info = env.step(actions)
         
         if i % 10 == 0:
-            print(f"Step {i}: Reward mean = {rew.mean().item()}")
+            current_time = time.time()
+            step_time = current_time - step_start_time
+            fps = (10 * env.num_envs) / step_time if step_time > 0 else 0
+            elapsed = current_time - start_time
+            
+            print(f"Step {i}: Reward mean = {rew.mean().item():.4f}, FPS = {fps:.1f}")
+            csv_writer.writerow([i, rew.mean().item(), fps, elapsed])
+            csv_file.flush() # Ensure data is written
+            
+            step_start_time = current_time
+            
+        # Save checkpoint every 50 steps
+        if i % 50 == 0:
+            ckpt_path = os.path.join(checkpoints_dir, f"model_{i}.pt")
+            # Placeholder checkpoint data
+            # In a real RL loop, you would save: 'model_state_dict': agent.state_dict(), 'optimizer_state_dict': optimizer.state_dict()
+            torch.save({
+                'step': i,
+                'model_state_dict': "dummy_state_dict", # Replace with actual model state
+                'optimizer_state_dict': "dummy_optimizer_state_dict" # Replace with actual optimizer state
+            }, ckpt_path)
+            print(f"Saved checkpoint to {ckpt_path}")
+            
+    total_time = time.time() - start_time
+    print(f"Training complete. Total time: {total_time:.2f}s")
+    print(f"Metrics saved to {csv_path}")
+    csv_file.close()
+    
+    # Save final checkpoint
+    final_ckpt_path = os.path.join(checkpoints_dir, "model_final.pt")
+    torch.save({
+        'step': 100,
+        'model_state_dict': "dummy_state_dict",
+        'optimizer_state_dict': "dummy_optimizer_state_dict"
+    }, final_ckpt_path)
+    print(f"Saved final checkpoint to {final_ckpt_path}")
             
     # Close environment
     env.close()

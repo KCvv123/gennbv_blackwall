@@ -4,6 +4,7 @@ import argparse
 import numpy as np
 import torch
 import open3d as o3d
+import time
 from tqdm import tqdm
 
 def create_urdf(obj_path, urdf_path, scale=1.0):
@@ -116,10 +117,14 @@ def main():
         return
 
     grid_list = []
+    metrics_list = []
     
     print(f"Found {len(obj_files)} OBJ files. Processing...")
     
+    start_time = time.time()
+    
     for obj_path in tqdm(obj_files):
+        obj_start = time.time()
         # 1. Generate URDF
         obj_filename = os.path.basename(obj_path)
         name = os.path.splitext(obj_filename)[0]
@@ -142,6 +147,14 @@ def main():
         
         grid_tensor = voxelize_mesh(mesh, voxel_size=args.voxel_size, grid_dim=args.grid_dim)
         grid_list.append(grid_tensor)
+        
+        obj_end = time.time()
+        metrics_list.append({
+            "name": name,
+            "time": obj_end - obj_start,
+            "vertices": len(mesh.vertices),
+            "triangles": len(mesh.triangles)
+        })
 
     # Stack all grids
     # [num_scene, X, Y, Z, 4]
@@ -149,8 +162,28 @@ def main():
     
     save_path = os.path.join(gt_dir, "train_houses3k_grid_gt.pt")
     torch.save(all_grids, save_path)
+    
+    end_time = time.time()
+    total_time = end_time - start_time
+    avg_time = total_time / len(obj_files) if obj_files else 0
+    
+    # Save metrics to JSON
+    import json
+    metrics_data = {
+        "total_time": total_time,
+        "avg_time_per_object": avg_time,
+        "num_objects": len(obj_files),
+        "details": metrics_list
+    }
+    metrics_path = os.path.join(args.output_dir, "preprocess_metrics.json")
+    with open(metrics_path, 'w') as f:
+        json.dump(metrics_data, f, indent=4)
+    
     print(f"Saved aggregated grid GT to {save_path}")
     print(f"Saved URDFs to {urdf_dir}")
+    print(f"Saved metrics to {metrics_path}")
+    print(f"Total processing time: {total_time:.2f}s")
+    print(f"Average time per object: {avg_time:.4f}s")
     print("Please remember to copy your .obj files to the 'urdf' directory so the URDFs can find them!")
 
 if __name__ == "__main__":
