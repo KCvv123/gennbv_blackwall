@@ -12,7 +12,7 @@ COPY . /workspace/GenNBV
 RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install -r requirements.txt
 
 # Install the new environment package in editable mode
-RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install -e .
+RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install --no-build-isolation -e .
 
 # Set python path to include the project root
 ENV PYTHONPATH="${PYTHONPATH}:/workspace/GenNBV"

@@ -1,31 +1,12 @@
-# setup.py in legged_gym project
+from setuptools import setup, find_packages
 
-from setuptools import find_packages, setup
-from torch.utils.cpp_extension import BuildExtension, CUDAExtension
-import os
-
-
-# Define the setup configuration
 setup(
-    name='legged_gym',
-    version='1.0.0',
-    author='Nikita Rudin',
-    license="BSD-3-Clause",
+    name="gennbv_lab",
+    version="0.1.0",
+    description="GenNBV environment for Isaac Lab",
     packages=find_packages(),
-    author_email='rudinn@ethz.ch',    # Credit to original author
-    description='Isaac Gym environments',
+    python_requires=">=3.10",
     install_requires=[
-        'isaacgym',
-        'gym',
-        'matplotlib',
-        "tensorboard",
-        "cloudpickle",
-        "pandas",
-        "yapf~=0.30.0",
-        "wandb",
-        "opencv-python>=3.0.0"
+        "isaaclab",  # Assumes isaaclab is installed in the environment
     ],
-    cmdclass={
-        'build_ext': BuildExtension
-    },
 )
