@@ -9,13 +9,13 @@ WORKDIR /workspace/GenNBV
 COPY . /workspace/GenNBV
 
 # Install dependencies
-RUN pip install -r requirements.txt
+RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install -r requirements.txt
 
 # Install the new environment package in editable mode
-RUN pip install -e .
+RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install -e .
 
 # Set python path to include the project root
 ENV PYTHONPATH="${PYTHONPATH}:/workspace/GenNBV"
 
 # Default command to run training
-CMD ["python", "-m", "gennbv_lab.train", "--headless"]
+CMD ["/isaac-sim/python.sh", "-m", "gennbv_lab.train", "--headless"]
