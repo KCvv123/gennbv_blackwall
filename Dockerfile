@@ -18,4 +18,5 @@ RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install --no-build-isolation -e
 # ENV PYTHONPATH="${PYTHONPATH}:/workspace/GenNBV"
 
 # Default command to run training
-CMD ["/isaac-sim/python.sh", "-m", "gennbv_lab.train", "--headless"]
+# Default command to run training
+CMD ["/workspace/isaaclab/_isaac_sim/python.sh", "gennbv_lab/train.py", "--headless"]
