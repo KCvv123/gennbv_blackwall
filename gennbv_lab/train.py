@@ -34,14 +34,7 @@ def main():
     
     # Create environment
     print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...", flush=True)
-    try:
-        env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
-    except RuntimeError as e:
-        print(f"[ERROR] Caught exception: {e}", flush=True)
-        print("[INFO] Printing stage hierarchy to debug ArticulationRoot:", flush=True)
-        from omni.isaac.core.utils.stage import print_stage_hierarchy
-        print_stage_hierarchy()
-        raise e
+    env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
     
     # Reset environment
     obs, _ = env.reset()
