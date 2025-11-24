@@ -17,6 +17,7 @@ import os
 DRONE_USD_CFG = sim_utils.UrdfFileCfg(
     asset_path=os.path.join(os.path.dirname(__file__), "../../resources/robots/drone/cf2x.urdf"),
     fix_base=False,
+    make_instanceable=False,  # Prevent instancing which can interfere with API application
     joint_drive=None,
     rigid_props=sim_utils.RigidBodyPropertiesCfg(
         disable_gravity=False,
