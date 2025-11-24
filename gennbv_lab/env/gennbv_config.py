@@ -16,8 +16,9 @@ import math
 @configclass
 class DroneCfg(ArticulationCfg):
     """Configuration for the drone."""
+import os
     spawn = sim_utils.UrdfFileCfg(
-        asset_path="/home/demo/GenNBV/resources/robots/drone/cf2x.urdf",
+        asset_path=os.path.join(os.path.dirname(__file__), "../../resources/robots/drone/cf2x.urdf"),
         fix_base=False,
         joint_drive=None,
         rigid_props=sim_utils.RigidBodyPropertiesCfg(
