@@ -11,8 +11,6 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as TermTerm
 import isaaclab.sim as sim_utils
 import math
-
-@configclass
 import os
 
 @configclass
