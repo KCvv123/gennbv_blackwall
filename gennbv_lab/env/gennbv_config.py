@@ -1,7 +1,7 @@
 from isaaclab.utils import configclass
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.assets import ArticulationCfg, AssetBaseCfg
+from isaaclab.assets import ArticulationCfg, AssetBaseCfg, RigidObjectCfg
 from isaaclab.sensors import CameraCfg, ContactSensorCfg
 from isaaclab.managers import EventTermCfg as EventTerm
 from isaaclab.managers import ObservationGroupCfg as ObsGroup
@@ -23,24 +23,16 @@ DRONE_USD_CFG = sim_utils.UrdfFileCfg(
         disable_gravity=False,
         max_depenetration_velocity=10.0,
     ),
-    articulation_props=sim_utils.ArticulationRootPropertiesCfg(
-        enabled_self_collisions=False,
-        solver_position_iteration_count=4,
-        solver_velocity_iteration_count=0,
-        fix_root_link=False,
-    ),
 )
 
 @configclass
-class DroneCfg(ArticulationCfg):
-    """Configuration for the drone."""
+class DroneCfg(RigidObjectCfg):
+    """Configuration for the drone as a rigid object."""
     spawn = DRONE_USD_CFG
-    init_state = ArticulationCfg.InitialStateCfg(
+    init_state = RigidObjectCfg.InitialStateCfg(
         pos=(0.0, 0.0, 1.0), # Start slightly higher
         rot=(1.0, 0.0, 0.0, 0.0),
-        joint_pos={".*": 0.0},
     )
-    actuators = {} # No actuators needed for direct state control, but required by class
 
 @configclass
 class ActionsCfg:
