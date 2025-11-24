@@ -107,17 +107,8 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             static_friction=1.0, dynamic_friction=1.0, restitution=0.0
         )
         
-        # Spawn the drone asset (container)
-        self.scene.drone_spawner = AssetBaseCfg(
-            prim_path="{ENV_REGEX_NS}/Drone",
-            spawn=DRONE_USD_CFG,
-        )
-
-        # Configure the articulation interface (pointing to the actual root link)
-        self.scene.drone = DroneCfg(
-            prim_path="{ENV_REGEX_NS}/Drone/base_link",
-            spawn=None, # Already spawned above
-        )
+        # Add drone to scene (ArticulationCfg handles URDF import and physics setup)
+        self.scene.drone = DroneCfg(prim_path="{ENV_REGEX_NS}/Drone")
         
         # Add camera to drone
         self.scene.camera = CameraCfg(
