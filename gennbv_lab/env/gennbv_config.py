@@ -13,10 +13,11 @@ import isaaclab.sim as sim_utils
 import math
 
 @configclass
+import os
+
 @configclass
 class DroneCfg(ArticulationCfg):
     """Configuration for the drone."""
-import os
     spawn = sim_utils.UrdfFileCfg(
         asset_path=os.path.join(os.path.dirname(__file__), "../../resources/robots/drone/cf2x.urdf"),
         fix_base=False,
