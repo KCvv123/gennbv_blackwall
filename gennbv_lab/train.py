@@ -34,7 +34,33 @@ def main():
     
     # Create environment
     print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...", flush=True)
-    env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
+    try:
+        env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
+    except RuntimeError as e:
+        if "articulation" in str(e).lower():
+            print(f"\n[ERROR] Articulation error: {e}\n", flush=True)
+            print("[DEBUG] Printing USD stage hierarchy:", flush=True)
+            # Use Omni USD API to print stage
+            import omni.usd
+            from pxr import Usd
+            stage = omni.usd.get_context().get_stage()
+            
+            def print_prim_tree(prim, indent=0):
+                """Recursively print prim hierarchy"""
+                prefix = "  " * indent
+                type_name = prim.GetTypeName()
+                has_articulation = prim.HasAPI("PhysxSchemaPhysxArticulationAPI")
+                marker = " [ARTICULATION]" if has_articulation else ""
+                print(f"{prefix}{prim.GetPath()} ({type_name}){marker}", flush=True)
+                for child in prim.GetChildren():
+                    print_prim_tree(child, indent + 1)
+            
+            # Print from /World/envs
+            world_prim = stage.GetPrimAtPath("/World/envs/env_0")
+            if world_prim:
+                print_prim_tree(world_prim)
+            print("\n", flush=True)
+        raise e
     
     # Reset environment
     obs, _ = env.reset()
