@@ -48,17 +48,22 @@ rsync -av --exclude='IsaacLab' --exclude='.git' --exclude='logs' GenNBV/ user@yo
 在伺服器上進入 `GenNBV` 目錄後，執行以下步驟：
 
 ### 步驟 0: 建立 Isaac Lab 基礎映像檔 (必要)
-由於官方映像檔需要權限，最簡單的方法是直接用您 Server 上的 `IsaacLab` 原始碼來建立基礎映像檔。
+由於官方映像檔需要權限，且為了避免上傳巨大的 IsaacLab 原始碼，我們直接在 Server 上下載官方版本來建立基礎映像檔。
 
-1.  進入 IsaacLab 目錄：
+1.  **在 Server 上** 下載 Isaac Lab：
     ```bash
-    cd ~/GenNBV/IsaacLab
+    cd ~/GenNBV
+    # 下載官方 Isaac Lab (這不會影響您的專案，因為它在 .gitignore 裡)
+    git clone https://github.com/isaac-sim/IsaacLab.git
     ```
-2.  建立基礎映像檔 (這會花一點時間下載 Isaac Sim)：
+
+2.  進入 IsaacLab 目錄並建立基礎映像檔：
     ```bash
-    # 使用官方提供的腳本建立 base image
+    cd IsaacLab
+    # 使用官方提供的腳本建立 base image (這會花一點時間下載 Isaac Sim)
     python docker/container.py start
     ```
+    *   **重要：** 當它問 `Would you like to enable it? (y/N)` (是否開啟 X11 轉發) 時，請選 **`N`** (否)。因為我們是在 Server 上純文字介面操作，不需要圖形介面。
     *   注意：這個指令會建立並啟動容器。
     *   當您看到進入容器的 Shell (類似 `root@...:/workspace/isaaclab#`) 後，請輸入 `exit` 退出。
     *   這時候 `isaac-lab-base:latest` 這個映像檔就已經建立好了！
@@ -79,9 +84,10 @@ docker build -t gennbv-lab .
 使用以下指令啟動容器並開始訓練：
 ```bash
 docker run --gpus all -it --rm \
+    -e ACCEPT_EULA=Y \
     -v $(pwd):/workspace/GenNBV \
     gennbv-lab \
-    python -m gennbv_lab.train --num_envs 4096 --headless
+    /workspace/isaaclab/_isaac_sim/python.sh gennbv_lab/train.py --num_envs 4096 --headless
 ```
 
 **參數說明：**

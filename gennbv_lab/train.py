@@ -12,11 +12,13 @@ AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()
 
 # Launch app
+print("[INFO] Initializing AppLauncher...", flush=True)
 app_launcher = AppLauncher(args_cli)
+print("[INFO] AppLauncher initialized. Starting simulation app...", flush=True)
 simulation_app = app_launcher.app
 
 # Import extensions after launching app
-print("[INFO] App launched. Importing extensions...", flush=True)
+print("[INFO] App launched successfully. Importing extensions...", flush=True)
 import torch
 from isaaclab.envs import ManagerBasedRLEnv
 from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
