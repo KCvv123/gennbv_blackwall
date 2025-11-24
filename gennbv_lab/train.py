@@ -83,8 +83,9 @@ def main():
     os.makedirs(checkpoints_dir, exist_ok=True)
     
     for i in range(100):
-        # Sample random actions
-        actions = torch.rand((env.num_envs, 4), device=env.device) * 2 - 1
+        # Temporary: Send zero-dimensional actions since ActionsCfg is empty
+        # TODO: Implement proper action handling in GenNBVEnv
+        actions = torch.zeros((env.num_envs, 0), device=env.device)
         
         # Step environment
         obs, rew, terminated, truncated, info = env.step(actions)

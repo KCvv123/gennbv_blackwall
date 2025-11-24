@@ -10,6 +10,7 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as TermTerm
 import isaaclab.sim as sim_utils
+import isaaclab.envs.mdp as mdp
 import math
 import os
 
@@ -34,11 +35,13 @@ class DroneCfg(RigidObjectCfg):
         rot=(1.0, 0.0, 0.0, 0.0),
     )
 
-@configclass
+from isaaclab.managers import ActionTermCfg
+
+@configclass  
 class ActionsCfg:
     """Action specifications for the environment."""
-    # We will implement a custom action term for direct state control or velocity control
-    # For now, we define a placeholder
+    # We'll handle actions directly in the custom environment class
+    # For now this is empty to allow GenNBVEnv to process actions manually
     pass
 
 @configclass
