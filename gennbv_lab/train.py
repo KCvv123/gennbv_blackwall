@@ -1,8 +1,19 @@
 import argparse
 import sys
 import time
+import os
+
+# Debug write BEFORE imports
+with open("debug_status.txt", "a") as f:
+    f.write(f"[{time.time()}] Script started. Importing standard libs done.\n")
+
 import isaacsim # Required to set up paths
+with open("debug_status.txt", "a") as f:
+    f.write(f"[{time.time()}] Imported isaacsim.\n")
+
 from isaaclab.app import AppLauncher
+with open("debug_status.txt", "a") as f:
+    f.write(f"[{time.time()}] Imported AppLauncher.\n")
 
 # Parse arguments
 parser = argparse.ArgumentParser(description="Train GenNBV with Isaac Lab.")
