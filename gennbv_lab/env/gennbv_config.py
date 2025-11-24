@@ -13,24 +13,27 @@ import isaaclab.sim as sim_utils
 import math
 import os
 
+# Define the spawn configuration separately so it can be reused
+DRONE_USD_CFG = sim_utils.UrdfFileCfg(
+    asset_path=os.path.join(os.path.dirname(__file__), "../../resources/robots/drone/cf2x.urdf"),
+    fix_base=False,
+    joint_drive=None,
+    rigid_props=sim_utils.RigidBodyPropertiesCfg(
+        disable_gravity=False,
+        max_depenetration_velocity=10.0,
+    ),
+    articulation_props=sim_utils.ArticulationRootPropertiesCfg(
+        enabled_self_collisions=False,
+        solver_position_iteration_count=4,
+        solver_velocity_iteration_count=0,
+        fix_root_link=False,
+    ),
+)
+
 @configclass
 class DroneCfg(ArticulationCfg):
     """Configuration for the drone."""
-    spawn = sim_utils.UrdfFileCfg(
-        asset_path=os.path.join(os.path.dirname(__file__), "../../resources/robots/drone/cf2x.urdf"),
-        fix_base=False,
-        joint_drive=None,
-        rigid_props=sim_utils.RigidBodyPropertiesCfg(
-            disable_gravity=False,
-            max_depenetration_velocity=10.0,
-        ),
-        articulation_props=sim_utils.ArticulationRootPropertiesCfg(
-            enabled_self_collisions=False,
-            solver_position_iteration_count=4,
-            solver_velocity_iteration_count=0,
-            fix_root_link=False,
-        ),
-    )
+    spawn = DRONE_USD_CFG
     init_state = ArticulationCfg.InitialStateCfg(
         pos=(0.0, 0.0, 1.0), # Start slightly higher
         rot=(1.0, 0.0, 0.0, 0.0),
@@ -107,7 +110,7 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
         # Spawn the drone asset (container)
         self.scene.drone_spawner = AssetBaseCfg(
             prim_path="{ENV_REGEX_NS}/Drone",
-            spawn=DroneCfg.spawn,
+            spawn=DRONE_USD_CFG,
         )
 
         # Configure the articulation interface (pointing to the actual root link)
