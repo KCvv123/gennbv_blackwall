@@ -1,20 +1,8 @@
 import argparse
 import sys
 import time
-import os
-
-# Debug write BEFORE imports
-debug_file = "/tmp/debug_status.txt"
-with open(debug_file, "a") as f:
-    f.write(f"[{time.time()}] Script started. CWD: {os.getcwd()}\n")
-
 import isaacsim # Required to set up paths
-with open(debug_file, "a") as f:
-    f.write(f"[{time.time()}] Imported isaacsim.\n")
-
 from isaaclab.app import AppLauncher
-with open(debug_file, "a") as f:
-    f.write(f"[{time.time()}] Imported AppLauncher.\n")
 
 # Parse arguments
 parser = argparse.ArgumentParser(description="Train GenNBV with Isaac Lab.")
@@ -46,7 +34,14 @@ def main():
     
     # Create environment
     print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...", flush=True)
-    env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
+    try:
+        env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
+    except RuntimeError as e:
+        print(f"[ERROR] Caught exception: {e}", flush=True)
+        print("[INFO] Printing stage hierarchy to debug ArticulationRoot:", flush=True)
+        from omni.isaac.core.utils.stage import print_stage_hierarchy
+        print_stage_hierarchy()
+        raise e
     
     # Reset environment
     obs, _ = env.reset()
