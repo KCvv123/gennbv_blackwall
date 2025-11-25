@@ -196,6 +196,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Access camera via sensors dictionary since direct attribute access failed
         camera = self.scene.sensors["camera"]
         depth = camera.data.output["distance_to_image_plane"]
+        if depth.dim() == 4 and depth.shape[-1] == 1:
+            depth = depth.squeeze(-1)
         
         # Intrinsics: (num_envs, 3, 3)
         intrinsics = camera.data.intrinsic_matrices
