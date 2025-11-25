@@ -67,23 +67,30 @@ def collision_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:
         Penalty tensor of shape (num_envs,)
     """
     # Check if we have contact sensor data
-    if not hasattr(env.scene, 'drone'):
+    # Check if we have contact sensor data
+    if not hasattr(env.scene, 'contact_sensor'):
         return torch.zeros(env.num_envs, device=env.device)
     
-    drone = env.scene.drone
+    contact_sensor = env.scene.contact_sensor
     
     # Check if contact forces are available
-    if hasattr(drone, 'data') and hasattr(drone.data, 'net_contact_forces'):
-        contact_forces = drone.data.net_contact_forces
+    if hasattr(contact_sensor, 'data') and hasattr(contact_sensor.data, 'net_forces_w'):
+        contact_forces = contact_sensor.data.net_forces_w
         
-        # Sum contacts across all bodies
+        # Sum contacts magnitude
         # Shape: (num_envs, num_bodies, 3) -> (num_envs,)
+        # For a single body sensor, num_bodies might be 1
         contact_magnitude = torch.norm(contact_forces, dim=-1)  # (num_envs, num_bodies)
         
-        # Count bodies with significant contact (> 0.1 N threshold)
-        num_contacts = (contact_magnitude > 0.1).sum(dim=-1).float()
+        # If multiple bodies are tracked (e.g. drone parts), take max or sum
+        if contact_magnitude.dim() > 1:
+            contact_magnitude = contact_magnitude.max(dim=-1)[0]
         
-        return -num_contacts
+        # Count significant contact (> 0.1 N threshold)
+        # Return 1.0 if collision occurred, 0.0 otherwise
+        has_collision = (contact_magnitude > 1.0).float()
+        
+        return -has_collision
     
     return torch.zeros(env.num_envs, device=env.device)
 
