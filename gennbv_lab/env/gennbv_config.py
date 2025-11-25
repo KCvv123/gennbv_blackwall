@@ -48,15 +48,15 @@ class ActionsCfg:
     )
 
 from gennbv_lab.env.rewards import (
-    SurfaceCoverageRewardCfg,
-    PathLengthPenaltyCfg,
-    CollisionPenaltyCfg,
-    TerminationPenaltyCfg
+    surface_coverage_reward,
+    path_length_penalty,
+    collision_penalty,
+    termination_penalty
 )
 from gennbv_lab.env.observations import (
-    StackedDepthObsCfg,
-    ActionHistoryObsCfg,
-    CoverageRatioObsCfg
+    stacked_depth_images,
+    action_history,
+    coverage_ratio_obs
 )
 
 @configclass
@@ -71,10 +71,10 @@ class ObservationsCfg:
         drone_lin_vel = ObsTerm(func=mdp.root_lin_vel_w, params={"asset_cfg": SceneEntityCfg("drone")})
         drone_ang_vel = ObsTerm(func=mdp.root_ang_vel_w, params={"asset_cfg": SceneEntityCfg("drone")})
         
-        # NBV-specific observations
-        stacked_depth = StackedDepthObsCfg()
-        action_history = ActionHistoryObsCfg()
-        coverage_ratio = CoverageRatioObsCfg()
+        # NBV-specific observations - use direct instantiation
+        stacked_depth = ObsTerm(func=stacked_depth_images, params={"sensor_cfg": SceneEntityCfg("camera"), "stack_size": 4})
+        action_history_obs = ObsTerm(func=action_history, params={"history_length": 4})
+        coverage_ratio = ObsTerm(func=coverage_ratio_obs)
         
         def __post_init__(self):
             self.enable_corruption = False
@@ -91,15 +91,15 @@ class EventCfg:
 @configclass
 class RewardsCfg:
     """Reward terms for the environment - NBV-specific."""
-    # Main NBV reward: surface coverage increase
-    surface_coverage = SurfaceCoverageRewardCfg()
+    # Main NBV reward: surface coverage increase - use direct instantiation  
+    surface_coverage = RewTerm(func=surface_coverage_reward, weight=1.0)
     
     # Efficiency rewards/penalties
-    path_length = PathLengthPenaltyCfg()
-    collision = CollisionPenaltyCfg()
+    path_length = RewTerm(func=path_length_penalty, weight=-0.1)
+    collision = RewTerm(func=collision_penalty, weight=-1.0)
     
     # Termination penalty
-    early_termination = TerminationPenaltyCfg()
+    early_termination = RewTerm(func=termination_penalty, weight=-10.0)
 
 @configclass
 class TerminationsCfg:
