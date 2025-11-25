@@ -8,6 +8,13 @@ WORKDIR /workspace/GenNBV
 # Copy project files
 COPY . /workspace/GenNBV
 
+# Ensure CUDA paths are set for PyCUDA build
+ENV CUDA_HOME=/usr/local/cuda
+ENV PATH=${CUDA_HOME}/bin:${PATH}
+ENV CPATH=${CUDA_HOME}/include:${CPATH}
+ENV LIBRARY_PATH=${CUDA_HOME}/lib64:${LIBRARY_PATH}
+ENV LD_LIBRARY_PATH=${CUDA_HOME}/lib64:${LD_LIBRARY_PATH}
+
 # Install dependencies
 RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install -r requirements.txt
 
