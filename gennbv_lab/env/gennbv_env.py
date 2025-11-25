@@ -174,8 +174,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         obs, rewards, terminated, truncated, info = super().step(action)
         
         # Update voxel coverage based on camera observations
-        # TODO: Implement raycasting to update scanned_gt_grid
-        # self._update_coverage()
+        # Implement raycasting to update scanned_gt_grid
+        self._update_coverage()
         
         return obs, rewards, terminated, truncated, info
     
