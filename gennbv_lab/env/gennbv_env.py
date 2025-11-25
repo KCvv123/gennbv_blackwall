@@ -49,13 +49,17 @@ class GenNBVEnv(ManagerBasedRLEnv):
         print(f"[GenNBVEnv] Loaded {num_scenes} scenes, voxel grid shape: {grid_shape}")
         
         # Assign scenes to environments
-        # Option 1: Cycle through scenes (循環分配)
+        # Cycle through scenes (循環分配)
         self.scene_ids = torch.arange(self.num_envs, device=self.device) % num_scenes
         
-        # For now, use single shared grid (simplified for initial implementation)
-        # TODO: Support per-environment grids for true multi-scene training
-        self.grid_gt = grid_data[0].to(self.device)  # [20, 20, 20, 4]
-        self.num_valid_voxel_gt = self.grid_gt[..., 3].sum()
+        # Load grids for all environments
+        # grid_data is [num_scenes, 20, 20, 20, 4]
+        # self.grid_gt becomes [num_envs, 20, 20, 20, 4]
+        self.grid_gt = grid_data[self.scene_ids].to(self.device)
+        
+        # Calculate valid voxels per environment
+        # Sum over spatial dims (1, 2, 3) -> [num_envs]
+        self.num_valid_voxel_gt = self.grid_gt[..., 3].sum(dim=(1, 2, 3))
         
         # Extract voxel metadata
         # voxel_size: difference between adjacent voxel centers
