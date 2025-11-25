@@ -185,6 +185,13 @@ class GenNBVEnv(ManagerBasedRLEnv):
         Performs raycasting from camera to observed points to mark voxels as free/occupied.
         """
         # Get camera data
+        # Debug: check scene attributes
+        # print(f"[DEBUG] Scene attributes: {dir(self.scene)}")
+        if not hasattr(self.scene, "camera"):
+            # Try to find camera in sensors or other attributes
+            # print(f"[DEBUG] Scene entities: {self.scene.keys()}")
+            pass
+
         # Depth: (num_envs, H, W)
         depth = self.scene.camera.data.output["distance_to_image_plane"]
         
