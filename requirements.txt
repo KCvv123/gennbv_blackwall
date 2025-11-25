@@ -8,7 +8,7 @@ tqdm
 h5py
 wandb
 tensorboard
-rsl_rl
+git+https://github.com/leggedrobotics/rsl_rl.git
 
 # Note: torch, torchvision, torchaudio, and numpy are provided by Isaac Sim/Lab environment.
 # We do not include them here to avoid conflicts.
