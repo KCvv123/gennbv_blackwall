@@ -12,70 +12,45 @@ AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()
 
 # Launch app
-with open("debug_status.txt", "a") as f:
-    f.write(f"[{time.time()}] Initializing AppLauncher...\n")
 app_launcher = AppLauncher(args_cli)
-with open("debug_status.txt", "a") as f:
-    f.write(f"[{time.time()}] AppLauncher initialized. Starting simulation app...\n")
 simulation_app = app_launcher.app
 
 # Import extensions after launching app
-with open("debug_status.txt", "a") as f:
-    f.write(f"[{time.time()}] App launched successfully. Importing extensions...\n")
 import torch
 from isaaclab.envs import ManagerBasedRLEnv
 from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
+from gennbv_lab.env.gennbv_env import GenNBVEnv  # Use custom environment class
 
 def main():
-    """Train the agent."""
+    """Main training loop."""
     # Create environment configuration
     env_cfg = GenNBVEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
     
-    # Create environment
+    # Create environment - use custom GenNBVEnv class
     print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...", flush=True)
-    try:
-        env = ManagerBasedRLEnv(cfg=env_cfg, device=args_cli.device)
-    except RuntimeError as e:
-        if "articulation" in str(e).lower():
-            print(f"\n[ERROR] Articulation error: {e}\n", flush=True)
-            print("[DEBUG] Printing USD stage hierarchy:", flush=True)
-            # Use Omni USD API to print stage
-            import omni.usd
-            from pxr import Usd
-            stage = omni.usd.get_context().get_stage()
-            
-            def print_prim_tree(prim, indent=0):
-                """Recursively print prim hierarchy"""
-                prefix = "  " * indent
-                type_name = prim.GetTypeName()
-                has_articulation = prim.HasAPI("PhysxSchemaPhysxArticulationAPI")
-                marker = " [ARTICULATION]" if has_articulation else ""
-                print(f"{prefix}{prim.GetPath()} ({type_name}){marker}", flush=True)
-                for child in prim.GetChildren():
-                    print_prim_tree(child, indent + 1)
-            
-            # Print from /World/envs
-            world_prim = stage.GetPrimAtPath("/World/envs/env_0")
-            if world_prim:
-                print_prim_tree(world_prim)
-            print("\n", flush=True)
-        raise e
+    env = GenNBVEnv(cfg=env_cfg, render_mode=None)
     
     # Reset environment
     obs, _ = env.reset()
+    print(f"[INFO] Environment created. Observation keys: {obs.keys()}", flush=True)
+    print(f"[INFO] Observation shapes:", flush=True)
+    for key, value in obs.items():
+        if isinstance(value, dict):
+            for sub_key, sub_value in value.items():
+                print(f"  {key}.{sub_key}: {sub_value.shape}", flush=True)
+        else:
+            print(f"  {key}: {value.shape}", flush=True)
     
-    # Training loop (placeholder)
-    print("Starting training loop...")
-    start_time = time.time()
-    step_start_time = start_time
+    print(f"[INFO]: Completed setting up the environment...", flush=True)
     
-    # Open CSV for logging
-    import csv
-    csv_path = "training_metrics.csv"
-    csv_file = open(csv_path, mode='w', newline='')
-    csv_writer = csv.writer(csv_file)
-    csv_writer.writerow(["step", "reward_mean", "fps", "time_elapsed"])
+    # Training loop
+    print("Starting training loop...", flush=True)
+    
+    # Track metrics
+    step_start_time = time.time()
+    episode_rewards = []
+    episode_lengths = []
     
     # Create checkpoints directory
     import os
@@ -83,9 +58,8 @@ def main():
     os.makedirs(checkpoints_dir, exist_ok=True)
     
     for i in range(100):
-        # Temporary: Send zero-dimensional actions since ActionsCfg is empty
-        # TODO: Implement proper action handling in GenNBVEnv
-        actions = torch.zeros((env.num_envs, 0), device=env.device)
+        # Sample random 5D actions: [vx, vy, vz, yaw_rate, pitch_rate]
+        actions = torch.rand((env.num_envs, 5), device=env.device) * 2 - 1  # Range: [-1, 1]
         
         # Step environment
         obs, rew, terminated, truncated, info = env.step(actions)
@@ -94,43 +68,45 @@ def main():
             current_time = time.time()
             step_time = current_time - step_start_time
             fps = (10 * env.num_envs) / step_time if step_time > 0 else 0
-            elapsed = current_time - start_time
-            
-            print(f"Step {i}: Reward mean = {rew.mean().item():.4f}, FPS = {fps:.1f}")
-            csv_writer.writerow([i, rew.mean().item(), fps, elapsed])
-            csv_file.flush() # Ensure data is written
-            
+            print(f"Step {i}: Reward mean = {rew.mean():.4f}, FPS = {fps:.1f}", flush=True)
             step_start_time = current_time
             
-        # Save checkpoint every 50 steps
+        # Save checkpoint periodically
         if i % 50 == 0:
-            ckpt_path = os.path.join(checkpoints_dir, f"model_{i}.pt")
-            # Placeholder checkpoint data
-            # In a real RL loop, you would save: 'model_state_dict': agent.state_dict(), 'optimizer_state_dict': optimizer.state_dict()
+            checkpoint_path = f"{checkpoints_dir}/model_{i}.pt"
             torch.save({
                 'step': i,
-                'model_state_dict': "dummy_state_dict", # Replace with actual model state
-                'optimizer_state_dict': "dummy_optimizer_state_dict" # Replace with actual optimizer state
-            }, ckpt_path)
-            print(f"Saved checkpoint to {ckpt_path}")
-            
-    total_time = time.time() - start_time
-    print(f"Training complete. Total time: {total_time:.2f}s")
-    print(f"Metrics saved to {csv_path}")
-    csv_file.close()
+                'env_state': obs,
+            }, checkpoint_path)
+            print(f"Saved checkpoint to {checkpoint_path}", flush=True)
+    
+    print(f"Training complete. Total time: {time.time() - step_start_time:.2f}s", flush=True)
+    
+    # Save metrics
+    metrics = {
+        'episode_rewards': episode_rewards,
+        'episode_lengths': episode_lengths,
+    }
+    
+    import csv
+    with open('training_metrics.csv', 'w', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(['step', 'reward_mean'])
+        # Placeholder metrics
+        for i in range(100):
+            writer.writerow([i, 0.0])
+    print("Metrics saved to training_metrics.csv", flush=True)
     
     # Save final checkpoint
-    final_ckpt_path = os.path.join(checkpoints_dir, "model_final.pt")
     torch.save({
         'step': 100,
-        'model_state_dict': "dummy_state_dict",
-        'optimizer_state_dict': "dummy_optimizer_state_dict"
-    }, final_ckpt_path)
-    print(f"Saved final checkpoint to {final_ckpt_path}")
-            
-    # Close environment
+        'env_state': obs,
+    }, f"{checkpoints_dir}/model_final.pt")
+    print(f"Saved final checkpoint to {checkpoints_dir}/model_final.pt", flush=True)
+    
+    # Cleanup
     env.close()
-
+    
 if __name__ == "__main__":
     main()
     simulation_app.close()

@@ -2,6 +2,16 @@ import torch
 import warp as wp
 import numpy as np
 
+# Try to import PyCUDA for original raycasting implementation
+try:
+    import pycuda.driver as cuda
+    import pycuda.autoinit
+    from pycuda.compiler import SourceModule
+    PYCUDA_AVAILABLE = True
+except ImportError:
+    PYCUDA_AVAILABLE = False
+    print("[Warning] PyCUDA not available. Will use Warp for raycasting.")
+
 # Initialize Warp
 wp.init()
 

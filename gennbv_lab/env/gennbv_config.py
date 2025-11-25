@@ -37,12 +37,27 @@ class DroneCfg(RigidObjectCfg):
 
 from isaaclab.managers import ActionTermCfg
 
+from gennbv_lab.env.actions import DroneVelocityActionCfg
+
 @configclass  
 class ActionsCfg:
     """Action specifications for the environment."""
-    # We'll handle actions directly in the custom environment class
-    # For now this is empty to allow GenNBVEnv to process actions manually
-    pass
+    # 5D velocity control: [vx, vy, vz, yaw_rate, pitch_rate]
+    body_velocity: DroneVelocityActionCfg = DroneVelocityActionCfg(
+        asset_name="drone"
+    )
+
+from gennbv_lab.env.rewards import (
+    SurfaceCoverageRewardCfg,
+    PathLengthPenaltyCfg,
+    CollisionPenaltyCfg,
+    TerminationPenaltyCfg
+)
+from gennbv_lab.env.observations import (
+    StackedDepthObsCfg,
+    ActionHistoryObsCfg,
+    CoverageRatioObsCfg
+)
 
 @configclass
 class ObservationsCfg:
@@ -50,9 +65,23 @@ class ObservationsCfg:
     @configclass
     class PolicyCfg(ObsGroup):
         """Observations for policy group."""
-        # Define observation terms here
-        # Example: base_pos, base_vel, etc.
-        pass
+        # Drone state observations
+        drone_position = ObsTerm(func=mdp.root_pos_w, params={"asset_cfg": SceneEntityCfg("drone")})
+        drone_orientation = ObsTerm(func=mdp.root_quat_w, params={"asset_cfg": SceneEntityCfg("drone")})
+        drone_lin_vel = ObsTerm(func=mdp.root_lin_vel_w, params={"asset_cfg": SceneEntityCfg("drone")})
+        drone_ang_vel = ObsTerm(func=mdp.root_ang_vel_w, params={"asset_cfg": SceneEntityCfg("drone")})
+        
+        # NBV-specific observations
+        stacked_depth = StackedDepthObsCfg()
+        action_history = ActionHistoryObsCfg()
+        coverage_ratio = CoverageRatioObsCfg()
+        
+        def __post_init__(self):
+            self.enable_corruption = False
+            self.concatenate_terms = True
+    
+    # Add policy group
+    policy: PolicyCfg = PolicyCfg()
 
 @configclass
 class EventCfg:
@@ -61,8 +90,16 @@ class EventCfg:
 
 @configclass
 class RewardsCfg:
-    """Reward terms for the environment."""
-    term_1 = RewTerm(func=lambda env: 0.0, weight=1.0) # Placeholder
+    """Reward terms for the environment - NBV-specific."""
+    # Main NBV reward: surface coverage increase
+    surface_coverage = SurfaceCoverageRewardCfg()
+    
+    # Efficiency rewards/penalties
+    path_length = PathLengthPenaltyCfg()
+    collision = CollisionPenaltyCfg()
+    
+    # Termination penalty
+    early_termination = TerminationPenaltyCfg()
 
 @configclass
 class TerminationsCfg:
@@ -85,6 +122,14 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     
     decimation: int = 1 # 50Hz control with 50Hz sim
     episode_length_s: float = 20.0
+    
+    # NBV-specific data paths
+    voxel_grid_path: str = "data_gennbv/train/gt/train_houses3k_grid_gt.pt"
+    scene_urdf_dir: str = "data_gennbv/train/urdf"
+    scene_obj_dir: str = "data_gennbv/train/obj/houses3k"
+    
+    # Temporal stacking settings
+    buffer_size: int = 4  # Number of frames to stack
     
     def __post_init__(self):
         """Post initialization."""
