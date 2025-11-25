@@ -193,10 +193,12 @@ class GenNBVEnv(ManagerBasedRLEnv):
             pass
 
         # Depth: (num_envs, H, W)
-        depth = self.scene.camera.data.output["distance_to_image_plane"]
+        # Access camera via sensors dictionary since direct attribute access failed
+        camera = self.scene.sensors["camera"]
+        depth = camera.data.output["distance_to_image_plane"]
         
         # Intrinsics: (num_envs, 3, 3)
-        intrinsics = self.scene.camera.data.intrinsic_matrices
+        intrinsics = camera.data.intrinsic_matrices
         
         # Camera Pose: (num_envs, 3) pos, (num_envs, 4) quat
         # We need 4x4 matrices for backprojection
@@ -205,8 +207,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Actually, backproject.py expects (N, 4, 4).
         
         # Construct pose matrices
-        pos = self.scene.camera.data.pos_w
-        quat = self.scene.camera.data.quat_w  # (w, x, y, z)
+        pos = camera.data.pos_w
+        quat = camera.data.quat_w  # (w, x, y, z)
         
         # Convert quat to rotation matrix
         # Using pytorch3d or similar if available, or manual implementation
