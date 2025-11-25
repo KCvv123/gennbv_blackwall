@@ -20,6 +20,7 @@ DRONE_USD_CFG = sim_utils.UrdfFileCfg(
     fix_base=False,
     make_instanceable=False,  # Prevent instancing which can interfere with API application
     joint_drive=None,
+    activate_contact_sensors=True,
     rigid_props=sim_utils.RigidBodyPropertiesCfg(
         disable_gravity=False,
         max_depenetration_velocity=10.0,
