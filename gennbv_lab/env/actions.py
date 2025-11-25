@@ -5,12 +5,6 @@ from isaaclab.managers import ActionTerm, ActionTermCfg
 from collections.abc import Sequence
 
 
-class DroneVelocityActionCfg(ActionTermCfg):
-    """Configuration for drone velocity action term."""
-    class_type: type = "DroneVelocityAction"
-    asset_name: str = "drone"
-    
-    
 class DroneVelocityAction(ActionTerm):
     """Action term that applies velocity commands to the drone rigid body.
     
@@ -18,11 +12,11 @@ class DroneVelocityAction(ActionTerm):
     and directly sets the drone's velocity.
     """
     
-    cfg: DroneVelocityActionCfg
+    cfg: "DroneVelocityActionCfg"
     _asset: object
     _body_idx: int
     
-    def __init__(self, cfg: DroneVelocityActionCfg, env):
+    def __init__(self, cfg: "DroneVelocityActionCfg", env):
         super().__init__(cfg, env)
         
         # Get the drone asset
@@ -86,3 +80,10 @@ class DroneVelocityAction(ActionTerm):
         self._asset.write_root_velocity_to_sim(
             torch.cat([lin_vel_commands, ang_vel_commands], dim=-1)
         )
+
+
+class DroneVelocityActionCfg(ActionTermCfg):
+    """Configuration for drone velocity action term."""
+    class_type: type = DroneVelocityAction
+    asset_name: str = "drone"
+
