@@ -21,13 +21,14 @@ def surface_coverage_reward(env: ManagerBasedRLEnv) -> torch.Tensor:
         return torch.zeros(env.num_envs, device=env.device)
     
     # Compute current coverage ratio
-    if hasattr(env, 'num_valid_voxel_gt') and env.num_valid_voxel_gt > 0:
-        current_coverage = env.scanned_gt_grid[..., 3].sum() / env.num_valid_voxel_gt
+    # get_coverage_ratio returns (num_envs,)
+    if hasattr(env, 'get_coverage_ratio'):
+        current_coverage = env.get_coverage_ratio()
     else:
-        current_coverage = torch.zeros(1, device=env.device)
+        current_coverage = torch.zeros(env.num_envs, device=env.device)
     
     # Get previous coverage from buffer
-    env.reward_ratio_buf.append(current_coverage.unsqueeze(0).repeat(env.num_envs))
+    env.reward_ratio_buf.append(current_coverage)
     
     # Reward is the delta (increase in coverage)
     reward = env.reward_ratio_buf[-1] - env.reward_ratio_buf[-2]
