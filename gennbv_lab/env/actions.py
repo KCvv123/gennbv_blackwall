@@ -84,6 +84,5 @@ class DroneVelocityAction(ActionTerm):
 
 class DroneVelocityActionCfg(ActionTermCfg):
     """Configuration for drone velocity action term."""
-    class_type: type = DroneVelocityAction
-    asset_name: str = "drone"
-
+    class_type = DroneVelocityAction
+    asset_name = "drone"
