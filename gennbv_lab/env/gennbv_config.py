@@ -170,7 +170,7 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             prim_path="{ENV_REGEX_NS}/House",
             spawn=sim_utils.UrdfFileCfg(
                 asset_path="/workspace/GenNBV/data_gennbv/train/urdf/house_batch1_setA_1.urdf",
-                fix_base_link=True,
+                fix_base=True,
             ),
             init_state=RigidObjectCfg.InitialStateCfg(pos=(0.0, 0.0, 0.0)),
         )
