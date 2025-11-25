@@ -55,7 +55,8 @@ from gennbv_lab.env.rewards import (
 from gennbv_lab.env.observations import (
     stacked_depth_images,
     action_history,
-    coverage_ratio_obs
+    coverage_ratio_obs,
+    voxel_grid_obs
 )
 
 @configclass
@@ -71,7 +72,8 @@ class ObservationsCfg:
         drone_ang_vel = ObsTerm(func=mdp.root_ang_vel_w, params={"asset_cfg": SceneEntityCfg("drone")})
         
         # NBV-specific observations - use direct instantiation
-        stacked_depth = ObsTerm(func=stacked_depth_images, params={"sensor_cfg": SceneEntityCfg("camera"), "stack_size": 4})
+        # stacked_depth = ObsTerm(func=stacked_depth_images, params={"sensor_cfg": SceneEntityCfg("camera"), "stack_size": 4})
+        voxel_grid = ObsTerm(func=voxel_grid_obs)
         action_history_obs = ObsTerm(func=action_history, params={"history_length": 4})
         coverage_ratio = ObsTerm(func=coverage_ratio_obs)
         
