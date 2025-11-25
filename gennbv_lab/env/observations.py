@@ -70,7 +70,9 @@ def stacked_depth_images(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg, sta
         stacked = torch.stack(list(env.depth_buffer), dim=1)  # (num_envs, stack_size, H, W)
     
     # Flatten to (num_envs, stack_size * H * W) for concatenation with other observations
-    return stacked.reshape(env.num_envs, -1)
+    flat_depth = stacked.reshape(env.num_envs, -1)
+    # print(f"[DEBUG] stacked_depth shape: {flat_depth.shape}")
+    return flat_depth
 
 
 def action_history(env: ManagerBasedRLEnv, history_length: int = 4) -> torch.Tensor:
@@ -81,21 +83,19 @@ def action_history(env: ManagerBasedRLEnv, history_length: int = 4) -> torch.Ten
         history_length: Number of past actions to include
         
     Returns:
-        Action history of shape (num_envs, history_length * action_dim)
+        Flattened action history of shape (num_envs, history_length * action_dim)
     """
-    if not hasattr(env, 'action_buffer'):
+    if not hasattr(env, 'action_history_buffer'):
         # Fallback: return zeros
-        action_dim = env.action_manager.total_action_dim
-        return torch.zeros((env.num_envs, history_length * action_dim), device=env.device)
+        # Assuming 5D actions
+        return torch.zeros((env.num_envs, history_length * 5), device=env.device)
     
-    # Stack and flatten action buffer
-    stacked = torch.stack(list(env.action_buffer), dim=1)  # (num_envs, buffer_size, action_dim)
-    
-    # Take last `history_length` actions
-    recent_actions = stacked[:, -history_length:, :]
-    
-    # Flatten to (num_envs, history_length * action_dim)
-    return recent_actions.reshape(env.num_envs, -1)
+    # Flatten history buffer
+    # buffer shape: (num_envs, history_length, action_dim)
+    history = torch.stack(list(env.action_history_buffer), dim=1)
+    flat_history = history.view(env.num_envs, -1)
+    # print(f"[DEBUG] action_history shape: {flat_history.shape}")
+    return flat_history
 
 
 def coverage_ratio_obs(env: ManagerBasedRLEnv) -> torch.Tensor:
@@ -114,7 +114,9 @@ def coverage_ratio_obs(env: ManagerBasedRLEnv) -> torch.Tensor:
     
     if hasattr(env, 'get_coverage_ratio'):
         coverage = env.get_coverage_ratio()
-        return coverage.unsqueeze(-1)
+        obs = coverage.unsqueeze(-1)
+        # print(f"[DEBUG] coverage_ratio shape: {obs.shape}")
+        return obs
     
     return torch.zeros((env.num_envs, 1), device=env.device)
 
