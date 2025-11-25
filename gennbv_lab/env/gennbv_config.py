@@ -43,9 +43,7 @@ from gennbv_lab.env.actions import DroneVelocityActionCfg
 class ActionsCfg:
     """Action specifications for the environment."""
     # 5D velocity control: [vx, vy, vz, yaw_rate, pitch_rate]
-    body_velocity: DroneVelocityActionCfg = DroneVelocityActionCfg(
-        asset_name="drone"
-    )
+    body_velocity: DroneVelocityActionCfg = DroneVelocityActionCfg()
 
 from gennbv_lab.env.rewards import (
     surface_coverage_reward,
