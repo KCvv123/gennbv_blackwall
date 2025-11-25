@@ -189,5 +189,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         Returns:
             Coverage ratio [0, 1] for each environment
         """
-        layout_coverage = self.scanned_gt_grid.sum(dim=(1, 2, 3)) / self.num_valid_voxel_gt
+        # Sum over spatial dims (1, 2, 3) of the occupancy channel (index 3)
+        # scanned_gt_grid: [num_envs, 20, 20, 20, 4]
+        # result: [num_envs]
+        layout_coverage = self.scanned_gt_grid[..., 3].sum(dim=(1, 2, 3)) / self.num_valid_voxel_gt
         return layout_coverage
