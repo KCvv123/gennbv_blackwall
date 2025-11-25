@@ -136,7 +136,7 @@ class GenNBVEnv(ManagerBasedRLEnv):
         ], dim=-1).to(self.device)  # [num_scenes, 6]
         
         print(f"[GenNBVEnv] Voxel size: {self.voxel_size_gt[0]}")
-        print(f"[GenNBVEnv] Valid voxels: {self.num_valid_voxel_gt.item()}")
+        print(f"[GenNBVEnv] Valid voxels (mean): {self.num_valid_voxel_gt.float().mean().item():.1f}")
         
         # Initialize scanned voxel grid (tracks which voxels have been observed)
         self.scanned_gt_grid = torch.zeros_like(self.grid_gt)
