@@ -185,13 +185,6 @@ class GenNBVEnv(ManagerBasedRLEnv):
         Performs raycasting from camera to observed points to mark voxels as free/occupied.
         """
         # Get camera data
-        # Debug: check scene attributes
-        print(f"[DEBUG] Scene attributes: {dir(self.scene)}")
-        if not hasattr(self.scene, "camera"):
-            # Try to find camera in sensors or other attributes
-            print(f"[DEBUG] Scene entities: {self.scene.keys()}")
-            pass
-
         # Depth: (num_envs, H, W)
         # Access camera via sensors dictionary since direct attribute access failed
         camera = self.scene.sensors["camera"]
@@ -204,15 +197,10 @@ class GenNBVEnv(ManagerBasedRLEnv):
         
         # Camera Pose: (num_envs, 3) pos, (num_envs, 4) quat
         # We need 4x4 matrices for backprojection
-        # Isaac Lab provides poses, we can construct matrices or use a helper if available
-        # For now, let's construct manually or use a utility if Isaac Lab has one
-        # Actually, backproject.py expects (N, 4, 4).
         
         # Construct pose matrices
-        # Debug: check camera data attributes
-        print(f"[DEBUG] CameraData attributes: {dir(camera.data)}")
         pos = camera.data.pos_w
-        quat = camera.data.quat_w_world if hasattr(camera.data, "quat_w_world") else camera.data.quat_w  # Try both or check debug
+        quat = camera.data.quat_w_world if hasattr(camera.data, "quat_w_world") else camera.data.quat_w
         
         # Convert quat to rotation matrix
         # Using pytorch3d or similar if available, or manual implementation
