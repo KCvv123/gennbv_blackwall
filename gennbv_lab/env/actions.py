@@ -2,6 +2,7 @@
 
 import torch
 from isaaclab.managers import ActionTerm, ActionTermCfg
+from isaaclab.utils import configclass
 from collections.abc import Sequence
 
 
@@ -82,7 +83,8 @@ class DroneVelocityAction(ActionTerm):
         )
 
 
+@configclass
 class DroneVelocityActionCfg(ActionTermCfg):
     """Configuration for drone velocity action term."""
-    class_type = DroneVelocityAction
-    asset_name = "drone"
+    class_type: type[ActionTerm] = DroneVelocityAction
+
