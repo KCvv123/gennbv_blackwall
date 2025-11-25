@@ -105,23 +105,23 @@ def termination_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:
 # Define configuration classes for easy use
 class SurfaceCoverageRewardCfg(RewardTermCfg):
     """Configuration for surface coverage reward."""
-    func = surface_coverage_reward
+    func: callable = surface_coverage_reward
     weight: float = 1.0
 
 
 class PathLengthPenaltyCfg(RewardTermCfg):
     """Configuration for path length penalty."""
-    func = path_length_penalty
+    func: callable = path_length_penalty
     weight: float = -0.1
 
 
 class CollisionPenaltyCfg(RewardTermCfg):
     """Configuration for collision penalty."""
-    func = collision_penalty
+    func: callable = collision_penalty
     weight: float = -1.0
 
 
 class TerminationPenaltyCfg(RewardTermCfg):
     """Configuration for termination penalty."""
-    func = termination_penalty
+    func: callable = termination_penalty
     weight: float = -10.0

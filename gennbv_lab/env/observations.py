@@ -115,28 +115,28 @@ def coverage_ratio_obs(env: ManagerBasedRLEnv) -> torch.Tensor:
 # Configuration classes
 class CameraDepthObsCfg(ObservationTermCfg):
     """Configuration for depth image observation."""
-    func = camera_depth_image
+    func: callable = camera_depth_image
     params: dict = {"sensor_cfg": SceneEntityCfg("camera")}
 
 
 class CameraRGBObsCfg(ObservationTermCfg):
     """Configuration for RGB image observation."""
-    func = camera_rgb_image
+    func: callable = camera_rgb_image
     params: dict = {"sensor_cfg": SceneEntityCfg("camera")}
 
 
 class StackedDepthObsCfg(ObservationTermCfg):
     """Configuration for stacked depth images."""
-    func = stacked_depth_images
+    func: callable = stacked_depth_images
     params: dict = {"sensor_cfg": SceneEntityCfg("camera"), "stack_size": 4}
 
 
 class ActionHistoryObsCfg(ObservationTermCfg):
     """Configuration for action history."""
-    func = action_history
+    func: callable = action_history
     params: dict = {"history_length": 4}
 
 
 class CoverageRatioObsCfg(ObservationTermCfg):
     """Configuration for coverage ratio observation."""
-    func = coverage_ratio_obs
+    func: callable = coverage_ratio_obs
