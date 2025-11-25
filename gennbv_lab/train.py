@@ -44,6 +44,17 @@ def main():
     
     print(f"[INFO]: Completed setting up the environment...", flush=True)
     
+    # Print debug info for first few environments to verify dynamic loading
+    print("-" * 50, flush=True)
+    print("[INFO] Environment Setup Verification:", flush=True)
+    if hasattr(env, 'scene_names') and hasattr(env, 'scene_ids'):
+        for i in range(min(5, env.num_envs)):
+            sid = env.scene_ids[i].item()
+            sname = env.scene_names[sid]
+            voxels = env.num_valid_voxel_gt[i].item()
+            print(f"  Env {i}: Scene ID={sid}, Name={sname}, Valid Voxels={voxels:.1f}", flush=True)
+    print("-" * 50, flush=True)
+    
     # Training loop
     print("Starting training loop...", flush=True)
     
