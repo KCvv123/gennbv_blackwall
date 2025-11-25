@@ -8,7 +8,11 @@ WORKDIR /workspace/GenNBV
 # Copy project files
 COPY . /workspace/GenNBV
 
+# Debug: Find where CUDA is installed
+RUN ls -la /usr/local && find /usr -name cuda.h || true
+
 # Ensure CUDA paths are set for PyCUDA build
+# We will update these after seeing the debug output
 ENV CUDA_HOME=/usr/local/cuda
 ENV PATH=${CUDA_HOME}/bin:${PATH}
 ENV CPATH=${CUDA_HOME}/include
