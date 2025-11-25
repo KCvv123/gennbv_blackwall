@@ -12,5 +12,4 @@ tensorboard
 # Note: torch, torchvision, torchaudio, and numpy are provided by Isaac Sim/Lab environment.
 # We do not include them here to avoid conflicts.
 
-pycuda>=2022.1
 
