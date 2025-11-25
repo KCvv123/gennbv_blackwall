@@ -54,8 +54,14 @@ def main():
     
     # Create checkpoints directory
     import os
+    import csv
     checkpoints_dir = "checkpoints"
     os.makedirs(checkpoints_dir, exist_ok=True)
+    
+    # Initialize detailed logger
+    log_file = open('detailed_log.csv', 'w', newline='')
+    writer = csv.writer(log_file)
+    writer.writerow(['step', 'env_id', 'scene_id', 'scene_name', 'valid_voxels', 'current_coverage', 'reward'])
     
     for i in range(100):
         # Sample random 5D actions: [vx, vy, vz, yaw_rate, pitch_rate]
@@ -63,6 +69,32 @@ def main():
         
         # Step environment
         obs, rew, terminated, truncated, info = env.step(actions)
+        
+        # Log detailed metrics
+        if "log" in info:
+            log_data = info["log"]
+            scene_ids = log_data["scene_id"]
+            valid_voxels = log_data["valid_voxels"]
+            current_coverage = log_data["current_coverage"]
+            
+            # Write row for each environment
+            for env_id in range(env.num_envs):
+                sid = scene_ids[env_id].item()
+                sname = env.scene_names[sid] if hasattr(env, 'scene_names') else f"scene_{sid}"
+                
+                writer.writerow([
+                    i, 
+                    env_id, 
+                    sid, 
+                    sname, 
+                    f"{valid_voxels[env_id].item():.1f}", 
+                    f"{current_coverage[env_id].item():.4f}",
+                    f"{rew[env_id].item():.4f}"
+                ])
+            
+            # Flush periodically
+            if i % 10 == 0:
+                log_file.flush()
         
         if i % 10 == 0:
             current_time = time.time()
@@ -81,21 +113,8 @@ def main():
             print(f"Saved checkpoint to {checkpoint_path}", flush=True)
     
     print(f"Training complete. Total time: {time.time() - step_start_time:.2f}s", flush=True)
-    
-    # Save metrics
-    metrics = {
-        'episode_rewards': episode_rewards,
-        'episode_lengths': episode_lengths,
-    }
-    
-    import csv
-    with open('training_metrics.csv', 'w', newline='') as f:
-        writer = csv.writer(f)
-        writer.writerow(['step', 'reward_mean'])
-        # Placeholder metrics
-        for i in range(100):
-            writer.writerow([i, 0.0])
-    print("Metrics saved to training_metrics.csv", flush=True)
+    log_file.close()
+    print("Detailed logs saved to detailed_log.csv", flush=True)
     
     # Save final checkpoint
     torch.save({
