@@ -121,21 +121,23 @@ class GenNBVEnv(ManagerBasedRLEnv):
         
         # Extract voxel metadata
         # voxel_size: difference between adjacent voxel centers
-        self.voxel_size_gt = torch.cat([
+        voxel_size_all = torch.cat([
             grid_data[:, 1, 0, 0, 0:1] - grid_data[:, 0, 0, 0, 0:1],  # X
             grid_data[:, 0, 1, 0, 1:2] - grid_data[:, 0, 0, 0, 1:2],  # Y
             grid_data[:, 0, 0, 1, 2:3] - grid_data[:, 0, 0, 0, 2:3],  # Z
         ], dim=-1).to(self.device)  # [num_scenes, 3]
+        self.voxel_size_gt = voxel_size_all[self.scene_ids] # [num_envs, 3]
         
         # Grid spatial range (for coordinate conversion)
         x_range = grid_data[:, -1, 0, 0, 0:1] - grid_data[:, 0, 0, 0, 0:1]
         y_range = grid_data[:, 0, -1, 0, 1:2] - grid_data[:, 0, 0, 0, 1:2]
         z_range = grid_data[:, 0, 0, -1, 2:3] - grid_data[:, 0, 0, 0, 2:3]
-        self.range_gt = torch.cat([
+        range_all = torch.cat([
             x_range / 2, -x_range / 2,      # x_max, x_min
             y_range / 2, -y_range / 2,      # y_max, y_min
             z_range, torch.zeros_like(z_range)  # z_max, z_min
         ], dim=-1).to(self.device)  # [num_scenes, 6]
+        self.range_gt = range_all[self.scene_ids] # [num_envs, 6]
         
         print(f"[GenNBVEnv] Voxel size: {self.voxel_size_gt[0]}")
         print(f"[GenNBVEnv] Valid voxels (mean): {self.num_valid_voxel_gt.float().mean().item():.1f}")
