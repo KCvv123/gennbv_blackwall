@@ -135,6 +135,220 @@ def bresenham3D_kernel(
         trajectory_lengths[ray_idx] = idx + 1
 
 
+def bresenham3D_pycuda(pts_source, pts_target, map_size):
+    """
+    PyCUDA implementation of Bresenham 3D raycasting.
+    Ported from original GenNBV.
+    """
+    if not PYCUDA_AVAILABLE:
+        print("[Warning] PyCUDA not available. Falling back to Warp.")
+        return bresenham3D_warp(pts_source, pts_target, map_size)
+
+    if isinstance(map_size, list):
+        assert len(map_size) == 3 and map_size[0] == map_size[1] == map_size[2], "map_size must be cubic"
+        map_size = map_size[0]
+
+    # Keep data on GPU if already there
+    device = pts_source.device
+    source_pts = pts_source.int().contiguous()
+    target_pts = pts_target.int().contiguous()
+    num_rays = target_pts.shape[0]
+    
+    # Optimize max_pts_per_ray calculation based on manhattan distance
+    # max_pts_per_ray = min(map_size * 3, int(1.2 * torch.max(torch.abs(target_pts - source_pts.expand_as(target_pts)).sum(dim=1))))
+    max_pts_per_ray = map_size * 3
+    
+    # Allocate output memory directly on GPU
+    trajectory_pts = torch.zeros((num_rays, max_pts_per_ray, 3), dtype=torch.int32, device=device)
+    trajectory_lengths = torch.zeros(num_rays, dtype=torch.int32, device=device)
+
+    kernel_code = """
+    __device__ __forceinline__ int max3(int a, int b, int c) {
+        return max(max(a, b), c);
+    }
+
+    __device__ void bresenham_line_3d(
+        const int x0, const int y0, const int z0,
+        const int x1, const int y1, const int z1,
+        int *__restrict__ trajectory,
+        int *__restrict__ length,
+        const int map_size,
+        const int max_pts_per_ray) {
+        
+        const int dx = abs(x1 - x0);
+        const int dy = abs(y1 - y0);
+        const int dz = abs(z1 - z0);
+        
+        const int sx = (x0 < x1) ? 1 : -1;
+        const int sy = (y0 < y1) ? 1 : -1;
+        const int sz = (z0 < z1) ? 1 : -1;
+        
+        const int dm = max3(dx, dy, dz);
+        int x = x0, y = y0, z = z0;
+        int idx = 0;
+        
+        #pragma unroll 1
+        if (dm == dx) {
+            int p1 = 2 * dy - dx;
+            int p2 = 2 * dz - dx;
+            
+            // Pre-compute bounds check
+            const bool x_valid = (x >= 0 && x < map_size);
+            const bool y_valid = (y >= 0 && y < map_size);
+            const bool z_valid = (z >= 0 && z < map_size);
+            
+            if (x_valid && y_valid && z_valid) {
+                trajectory[idx * 3] = x;
+                trajectory[idx * 3 + 1] = y;
+                trajectory[idx * 3 + 2] = z;
+                idx++;
+            }
+            
+            #pragma unroll 4
+            for (int i = 0; i < dx && idx < max_pts_per_ray; i++) {
+                if (p1 >= 0) { y += sy; p1 -= 2 * dx; }
+                if (p2 >= 0) { z += sz; p2 -= 2 * dx; }
+                x += sx;
+                p1 += 2 * dy;
+                p2 += 2 * dz;
+                
+                if (x >= 0 && x < map_size && 
+                    y >= 0 && y < map_size && 
+                    z >= 0 && z < map_size) {
+                    trajectory[idx * 3] = x;
+                    trajectory[idx * 3 + 1] = y;
+                    trajectory[idx * 3 + 2] = z;
+                    idx++;
+                }
+            }
+        } else if (dm == dy) {
+            // Similar optimizations for dy dominant case
+            int p1 = 2 * dx - dy;
+            int p2 = 2 * dz - dy;
+            
+            if (x >= 0 && x < map_size && 
+                y >= 0 && y < map_size && 
+                z >= 0 && z < map_size) {
+                trajectory[idx * 3] = x;
+                trajectory[idx * 3 + 1] = y;
+                trajectory[idx * 3 + 2] = z;
+                idx++;
+            }
+            
+            #pragma unroll 4
+            for (int i = 0; i < dy && idx < max_pts_per_ray; i++) {
+                if (p1 >= 0) { x += sx; p1 -= 2 * dy; }
+                if (p2 >= 0) { z += sz; p2 -= 2 * dy; }
+                y += sy;
+                p1 += 2 * dx;
+                p2 += 2 * dz;
+                
+                if (x >= 0 && x < map_size && 
+                    y >= 0 && y < map_size && 
+                    z >= 0 && z < map_size) {
+                    trajectory[idx * 3] = x;
+                    trajectory[idx * 3 + 1] = y;
+                    trajectory[idx * 3 + 2] = z;
+                    idx++;
+                }
+            }
+        } else {
+            // Similar optimizations for dz dominant case
+            int p1 = 2 * dx - dz;
+            int p2 = 2 * dy - dz;
+            
+            if (x >= 0 && x < map_size && 
+                y >= 0 && y < map_size && 
+                z >= 0 && z < map_size) {
+                trajectory[idx * 3] = x;
+                trajectory[idx * 3 + 1] = y;
+                trajectory[idx * 3 + 2] = z;
+                idx++;
+            }
+            
+            #pragma unroll 4
+            for (int i = 0; i < dz && idx < max_pts_per_ray; i++) {
+                if (p1 >= 0) { x += sx; p1 -= 2 * dz; }
+                if (p2 >= 0) { y += sy; p2 -= 2 * dz; }
+                z += sz;
+                p1 += 2 * dx;
+                p2 += 2 * dy;
+                
+                if (x >= 0 && x < map_size && 
+                    y >= 0 && y < map_size && 
+                    z >= 0 && z < map_size) {
+                    trajectory[idx * 3] = x;
+                    trajectory[idx * 3 + 1] = y;
+                    trajectory[idx * 3 + 2] = z;
+                    idx++;
+                }
+            }
+        }
+        
+        *length = idx;
+    }
+
+    __global__ void ray_casting_kernel_3d(
+        const int *__restrict__ source_pts,
+        const int *__restrict__ target_pts,
+        int *__restrict__ trajectory_pts,
+        int *__restrict__ trajectory_lengths,
+        const int num_rays,
+        const int map_size,
+        const int max_pts_per_ray) {
+        
+        const int ray_idx = blockIdx.x * blockDim.x + threadIdx.x;
+        if (ray_idx >= num_rays) return;
+        
+        const int src_x = source_pts[0];
+        const int src_y = source_pts[1];
+        const int src_z = source_pts[2];
+        const int tgt_x = target_pts[ray_idx * 3];
+        const int tgt_y = target_pts[ray_idx * 3 + 1];
+        const int tgt_z = target_pts[ray_idx * 3 + 2];
+        
+        bresenham_line_3d(
+            src_x, src_y, src_z,
+            tgt_x, tgt_y, tgt_z,
+            &trajectory_pts[ray_idx * max_pts_per_ray * 3],
+            &trajectory_lengths[ray_idx],
+            map_size,
+            max_pts_per_ray
+        );
+    }
+    """
+    
+    # Compile kernel with optimization flags
+    mod = SourceModule(kernel_code, options=['-O3'])
+    ray_casting_kernel = mod.get_function("ray_casting_kernel_3d")
+    
+    # Configure kernel launch parameters
+    block_size = 256
+    grid_size = (num_rays + block_size - 1) // block_size
+    
+    # Launch kernel with streamed execution
+    stream = cuda.Stream()
+    ray_casting_kernel(
+        source_pts,
+        target_pts,
+        trajectory_pts,
+        trajectory_lengths,
+        np.int32(num_rays),
+        np.int32(map_size),
+        np.int32(max_pts_per_ray),
+        block=(block_size, 1, 1),
+        grid=(grid_size, 1),
+        stream=stream
+    )
+    
+    # Process results efficiently using GPU operations
+    mask = torch.arange(max_pts_per_ray, device=device)[None, :] < trajectory_lengths[:, None]
+    mask = mask.unsqueeze(-1).expand(-1, -1, 3)
+    results = trajectory_pts[mask].view(-1, 3)
+
+    return results.to(torch.long)
+
+
 def bresenham3D_warp(pts_source, pts_target, map_size):
     """
     Warp implementation of Bresenham 3D raycasting.
