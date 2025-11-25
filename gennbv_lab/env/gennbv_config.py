@@ -171,6 +171,7 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             spawn=sim_utils.UrdfFileCfg(
                 asset_path="/workspace/GenNBV/data_gennbv/train/urdf/house_batch1_setA_1.urdf",
                 fix_base=True,
+                joint_drive=None,
             ),
             init_state=RigidObjectCfg.InitialStateCfg(pos=(0.0, 0.0, 0.0)),
         )
