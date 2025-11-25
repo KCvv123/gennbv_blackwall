@@ -1,0 +1,103 @@
+"""
+Training script for GenNBV using PPO (rsl_rl).
+"""
+
+import argparse
+import os
+import torch
+from datetime import datetime
+
+# Isaac Lab imports
+from isaaclab.app import AppLauncher
+
+# Parse arguments
+parser = argparse.ArgumentParser(description="Train GenNBV agent with PPO.")
+parser.add_argument("--num_envs", type=int, default=4096, help="Number of environments to simulate.")
+parser.add_argument("--seed", type=int, default=42, help="Seed for random number generator.")
+parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
+parser.add_argument("--enable_cameras", action="store_true", default=False, help="Enable cameras (slower).")
+args_cli = parser.parse_args()
+
+# Launch Isaac Sim
+app_launcher = AppLauncher(args_cli)
+simulation_app = app_launcher.app
+
+# Import extensions after launching app
+import isaaclab.sim as sim_utils
+from isaaclab.envs import RslRlVecEnvWrapper
+from rsl_rl.runners import OnPolicyRunner
+
+from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
+from gennbv_lab.env.gennbv_env import GenNBVEnv
+
+def main():
+    """Train the agent."""
+    # Configure environment
+    env_cfg = GenNBVEnvCfg()
+    env_cfg.scene.num_envs = args_cli.num_envs
+    
+    # Enable cameras if requested (override config)
+    if args_cli.enable_cameras:
+        # Cameras are already defined in config, but we ensure they are active
+        pass
+    
+    # Create environment
+    print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...")
+    env = GenNBVEnv(cfg=env_cfg, render_mode="rgb_array" if not args_cli.headless else None)
+    
+    # Wrap for rsl_rl
+    # RslRlVecEnvWrapper expects the environment to return a dictionary of observations
+    # and handles extracting the "policy" key.
+    env = RslRlVecEnvWrapper(env)
+    
+    # PPO Configuration
+    agent_cfg = {
+        "seed": args_cli.seed,
+        "device": env.device,
+        "num_steps_per_env": 24, # Horizon length
+        "max_iterations": 1500,  # Total training iterations
+        "empirical_normalization": False,
+        "policy": {
+            "class_name": "ActorCritic",
+            "init_noise_std": 1.0,
+            "actor_hidden_dims": [512, 256, 128],
+            "critic_hidden_dims": [512, 256, 128],
+            "activation": "elu",
+        },
+        "algorithm": {
+            "class_name": "PPO",
+            "value_loss_coef": 1.0,
+            "use_clipped_value_loss": True,
+            "clip_param": 0.2,
+            "entropy_coef": 0.01,
+            "num_learning_epochs": 5,
+            "num_mini_batches": 4, # Mini-batches per epoch
+            "learning_rate": 1.0e-3,
+            "schedule": "adaptive", # Adaptive learning rate
+            "gamma": 0.99,
+            "lam": 0.95,
+            "desired_kl": 0.01,
+            "max_grad_norm": 1.0,
+        },
+        "save_interval": 50,
+        "experiment_name": "gennbv_ppo",
+        "run_name": datetime.now().strftime("%Y-%m-%d_%H-%M-%S"),
+        "logger": "tensorboard",
+    }
+    
+    # Create log directory
+    log_dir = os.path.join("logs", agent_cfg["experiment_name"], agent_cfg["run_name"])
+    print(f"[INFO] Logging to: {log_dir}")
+    
+    # Create runner
+    runner = OnPolicyRunner(env, agent_cfg, log_dir=log_dir, device=env.device)
+    
+    # Start training
+    print("[INFO] Starting training...")
+    runner.learn(num_learning_iterations=agent_cfg["max_iterations"], init_at_random_ep_len=True)
+    
+    print("[INFO] Training complete.")
+    env.close()
+
+if __name__ == "__main__":
+    main()
