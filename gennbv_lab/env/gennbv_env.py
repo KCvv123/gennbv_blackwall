@@ -87,6 +87,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
             spawn_cfg.func(prim_path, spawn_cfg)
             
         print(f"[GenNBVEnv] Successfully spawned {self.num_envs} houses.")
+        # Store scene names for logging
+        self.scene_names = [os.path.basename(f) for f in urdf_files]
         
     def _init_nbv_buffers(self):
         """Initialize NBV-specific buffers for voxel tracking and coverage."""
@@ -184,6 +186,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
             # Reset coverage tracking
             for buf in self.reward_ratio_buf:
                 buf[env_ids] = 0.0
+            
+            # Reset scanned grid for these environments
+            self.scanned_gt_grid[env_ids] = 0
     
     def _get_observations(self) -> dict:
         """Compute observations including camera data.
@@ -228,6 +233,14 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Update voxel coverage based on camera observations
         # Implement raycasting to update scanned_gt_grid
         self._update_coverage()
+        
+        # Add per-environment metrics to info for logging
+        # These are tensors of shape [num_envs]
+        info["log"] = {
+            "scene_id": self.scene_ids,
+            "valid_voxels": self.num_valid_voxel_gt,
+            "current_coverage": self.get_coverage_ratio(),
+        }
         
         return obs, rewards, terminated, truncated, info
     
