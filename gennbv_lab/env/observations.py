@@ -121,6 +121,25 @@ def coverage_ratio_obs(env: ManagerBasedRLEnv) -> torch.Tensor:
     return torch.zeros((env.num_envs, 1), device=env.device)
 
 
+def voxel_grid_obs(env: ManagerBasedRLEnv) -> torch.Tensor:
+    """Observation of the scanned voxel grid.
+    
+    Returns:
+        Flattened voxel grid occupancy (num_envs, 8000).
+    """
+    # Check if env has scanned grid
+    if not hasattr(env, 'scanned_gt_grid'):
+        return torch.zeros((env.num_envs, 8000), device=env.device)
+    
+    # scanned_gt_grid: [num_envs, 20, 20, 20, 4]
+    # We only need the occupancy channel (index 3)
+    # Shape: [num_envs, 20, 20, 20]
+    occupancy = env.scanned_gt_grid[..., 3]
+    
+    # Flatten: [num_envs, 8000]
+    return occupancy.reshape(env.num_envs, -1)
+
+
 # Configuration classes
 class CameraDepthObsCfg(ObservationTermCfg):
     """Configuration for depth image observation."""
