@@ -33,8 +33,60 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Initialize parent
         super().__init__(cfg, render_mode, **kwargs)
         
+        # Manually spawn houses for each environment
+        # This is necessary because each environment needs a DIFFERENT house asset (different URDF)
+        # Standard Isaac Lab InteractiveScene spawns the SAME asset for all envs
+        self._spawn_houses()
+        
         # Load voxel grid and initialize NBV-specific buffers
         self._init_nbv_buffers()
+
+    def _spawn_houses(self):
+        """Spawn different house assets for each environment based on scene ID."""
+        import isaaclab.sim as sim_utils
+        from gennbv_lab.utils import get_all_urdf_paths
+        
+        # Get all URDF paths
+        urdf_dir = self.cfg.scene_urdf_dir
+        # Resolve absolute path if needed
+        if not os.path.isabs(urdf_dir):
+            urdf_dir = os.path.join(os.path.dirname(__file__), f"../../{urdf_dir}")
+            
+        urdf_files = get_all_urdf_paths(urdf_dir)
+        if not urdf_files:
+            print(f"[Error] No URDF files found in {urdf_dir}")
+            return
+
+        print(f"[GenNBVEnv] Found {len(urdf_files)} URDF files. Spawning houses...")
+        
+        # Calculate scene IDs for each env (same as in _init_nbv_buffers)
+        num_scenes = len(urdf_files)
+        
+        # Iterate through all environments and spawn the corresponding house
+        for i in range(self.num_envs):
+            scene_id = i % num_scenes
+            urdf_path = urdf_files[scene_id]
+            
+            # Define prim path for this environment's house
+            # Note: self.scene.env_origins contains the global origin of each env
+            prim_path = f"/World/envs/env_{i}/House"
+            
+            # Create spawn configuration
+            spawn_cfg = sim_utils.UrdfFileCfg(
+                asset_path=urdf_path,
+                fix_base=True,
+                joint_drive=None,
+                articulation_props=sim_utils.ArticulationRootPropertiesCfg(articulation_enabled=False),
+            )
+            
+            # Spawn the asset
+            # We use the env_origins from the scene to place it correctly
+            # Actually, since we are spawning UNDER /World/envs/env_{i}, 
+            # and env_{i} is already transformed by the Cloner, 
+            # we should spawn at (0,0,0) LOCAL to env_{i}.
+            spawn_cfg.func(prim_path, spawn_cfg)
+            
+        print(f"[GenNBVEnv] Successfully spawned {self.num_envs} houses.")
         
     def _init_nbv_buffers(self):
         """Initialize NBV-specific buffers for voxel tracking and coverage."""
