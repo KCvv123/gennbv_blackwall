@@ -492,3 +492,30 @@ def grid_occupancy_tri_cls(grid_prob, threshold_occu=0.5, threshold_free=0.0, re
         return grid_tri_cls
     else:
         return grid_occupancy, grid_tri_cls
+
+
+def get_all_urdf_paths(urdf_dir: str) -> list[str]:
+    """
+    Get all URDF file paths from the specified directory.
+    
+    Args:
+        urdf_dir: Directory containing URDF files
+        
+    Returns:
+        List of absolute paths to URDF files, sorted alphabetically
+    """
+    import os
+    import glob
+    
+    if not os.path.exists(urdf_dir):
+        print(f"[Warning] URDF directory not found: {urdf_dir}")
+        return []
+        
+    # Search for .urdf files
+    pattern = os.path.join(urdf_dir, "*.urdf")
+    urdf_files = glob.glob(pattern)
+    
+    # Sort to ensure deterministic order matching scene IDs
+    urdf_files.sort()
+    
+    return urdf_files
