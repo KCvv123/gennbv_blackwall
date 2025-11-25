@@ -164,5 +164,13 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.1), rot=(1.0, 0.0, 0.0, 0.0), convention="ros"),
         )
         
+        # Add contact sensor to drone
+        self.scene.contact_sensor = ContactSensorCfg(
+            prim_path="{ENV_REGEX_NS}/Drone/base_link",
+            update_period=0.0,
+            history_length=3,
+            track_air_time=False,
+        )
+        
 
 
