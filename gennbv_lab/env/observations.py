@@ -105,6 +105,11 @@ def coverage_ratio_obs(env: ManagerBasedRLEnv) -> torch.Tensor:
     Returns:
         Coverage ratio for each environment, shape (num_envs, 1)
     """
+    # During observation manager initialization, NBV buffers may not be ready yet
+    # Return a placeholder that will be replaced after proper initialization
+    if not hasattr(env, 'scanned_gt_grid') or env.scanned_gt_grid is None:
+        return torch.zeros((env.num_envs, 1), device=env.device)
+    
     if hasattr(env, 'get_coverage_ratio'):
         coverage = env.get_coverage_ratio()
         return coverage.unsqueeze(-1)
