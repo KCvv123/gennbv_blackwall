@@ -207,8 +207,10 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Actually, backproject.py expects (N, 4, 4).
         
         # Construct pose matrices
+        # Debug: check camera data attributes
+        print(f"[DEBUG] CameraData attributes: {dir(camera.data)}")
         pos = camera.data.pos_w
-        quat = camera.data.quat_w  # (w, x, y, z)
+        quat = camera.data.quat_w_world if hasattr(camera.data, "quat_w_world") else camera.data.quat_w  # Try both or check debug
         
         # Convert quat to rotation matrix
         # Using pytorch3d or similar if available, or manual implementation
