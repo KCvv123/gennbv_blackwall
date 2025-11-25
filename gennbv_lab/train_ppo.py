@@ -24,11 +24,55 @@ simulation_app = app_launcher.app
 
 # Import extensions after launching app
 import isaaclab.sim as sim_utils
-from isaaclab.envs import RslRlVecEnvWrapper
+# from isaaclab.envs import RslRlVecEnvWrapper # Removed due to ImportError
 from rsl_rl.runners import OnPolicyRunner
 
 from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
 from gennbv_lab.env.gennbv_env import GenNBVEnv
+
+class RslRlVecEnvWrapper:
+    """Wrapper for rsl_rl to handle Isaac Lab environments."""
+    def __init__(self, env):
+        self.env = env
+        self.device = env.device
+        self.num_envs = env.num_envs
+        # Get observation and action dimensions
+        # Check if group_obs_dim exists (ManagerBasedRLEnv)
+        if hasattr(env, "observation_manager"):
+            self.num_obs = env.observation_manager.group_obs_dim["policy"][0]
+        else:
+            # Fallback or direct access
+            self.num_obs = env.observation_space["policy"].shape[0]
+            
+        self.num_actions = env.action_manager.action_dim
+        
+        # rsl_rl expects these properties
+        self.observation_space = env.observation_space["policy"]
+        self.action_space = env.action_space
+
+    def step(self, actions):
+        obs, rew, terminated, truncated, infos = self.env.step(actions)
+        dones = terminated | truncated
+        # Extract policy observations
+        return obs["policy"], rew, dones, infos
+
+    def reset(self):
+        obs, _ = self.env.reset()
+        return obs["policy"]
+
+    def get_observations(self):
+        # Return current policy observations
+        # If env stores them, return directly. Otherwise compute.
+        # GenNBVEnv returns dict.
+        # We can try to get it from the last step or compute it.
+        # For efficiency, we assume step() was called. 
+        # But rsl_rl might call this at start.
+        if hasattr(self.env, "observation_manager"):
+             return self.env.observation_manager.compute()["policy"]
+        return torch.zeros(self.num_envs, self.num_obs, device=self.device)
+    
+    def close(self):
+        self.env.close()
 
 def main():
     """Train the agent."""
