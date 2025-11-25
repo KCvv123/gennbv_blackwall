@@ -59,16 +59,18 @@ def stacked_depth_images(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg, sta
         stack_size: Number of frames to stack
         
     Returns:
-        Stacked depth images of shape (num_envs, stack_size, height, width)
+        Flattened stacked depth images of shape (num_envs, stack_size * height * width)
     """
     if not hasattr(env, 'depth_buffer'):
         # Fallback: return current depth repeated
         current_depth = camera_depth_image(env, sensor_cfg)
-        return current_depth.unsqueeze(1).repeat(1, stack_size, 1, 1)
+        stacked = current_depth.unsqueeze(1).repeat(1, stack_size, 1, 1)
+    else:
+        # Stack from buffer
+        stacked = torch.stack(list(env.depth_buffer), dim=1)  # (num_envs, stack_size, H, W)
     
-    # Stack from buffer
-    stacked = torch.stack(list(env.depth_buffer), dim=1)  # (num_envs, stack_size, H, W)
-    return stacked
+    # Flatten to (num_envs, stack_size * H * W) for concatenation with other observations
+    return stacked.reshape(env.num_envs, -1)
 
 
 def action_history(env: ManagerBasedRLEnv, history_length: int = 4) -> torch.Tensor:
