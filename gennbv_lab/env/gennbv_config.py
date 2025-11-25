@@ -164,16 +164,5 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.1), rot=(1.0, 0.0, 0.0, 0.0), convention="ros"),
         )
         
-        # Add static house to scene (Placeholder: Loading single house for all envs)
-        # TODO: Implement multi-scene loading (different house per env)
-        self.scene.house = RigidObjectCfg(
-            prim_path="{ENV_REGEX_NS}/House",
-            spawn=sim_utils.UrdfFileCfg(
-                asset_path="/workspace/GenNBV/data_gennbv/train/urdf/house_batch1_setA_1.urdf",
-                fix_base=True,
-                joint_drive=None,
-                articulation_props=sim_utils.ArticulationRootPropertiesCfg(articulation_enabled=False),
-            ),
-            init_state=RigidObjectCfg.InitialStateCfg(pos=(0.0, 0.0, 0.0)),
-        )
+
 
