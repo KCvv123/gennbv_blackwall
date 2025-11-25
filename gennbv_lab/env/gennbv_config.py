@@ -99,10 +99,12 @@ class RewardsCfg:
     # Termination penalty
     early_termination = RewTerm(func=termination_penalty, weight=-10.0)
 
+from gennbv_lab.env.terminations import episode_timeout
+
 @configclass
 class TerminationsCfg:
     """Termination terms for the environment."""
-    time_out = TermTerm(func=lambda env: env.episode_length_buf >= env.max_episode_length, time_out=True)
+    time_out = TermTerm(func=episode_timeout, time_out=True)
 
 @configclass
 class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
