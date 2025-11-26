@@ -194,6 +194,11 @@ def main():
     
     print("[INFO] Training complete.")
     env.close()
+    
+    # Force exit to avoid Omniverse shutdown hang
+    import sys
+    sys.exit(0)
 
 if __name__ == "__main__":
     main()
+    # simulation_app.close() # Unreachable due to sys.exit(), but kept for reference
