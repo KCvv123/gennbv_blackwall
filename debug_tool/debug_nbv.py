@@ -20,6 +20,10 @@ def main():
     app_launcher = AppLauncher(args_cli)
     simulation_app = app_launcher.app
 
+    # Clear stage to avoid duplicate prims from previous runs
+    stage = simulation_app.get_stage()
+    stage.Clear()
+
     # Import env after launching app
     from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
     from gennbv_lab.env.gennbv_env import GenNBVEnv
@@ -38,6 +42,7 @@ def main():
     # Reset
     print("[INFO] Resetting environment...")
     obs, _ = env.reset()
+    print("[INFO] reset returned")
     
     # Check sensors
     print(f"[DEBUG] Checking sensors...")
