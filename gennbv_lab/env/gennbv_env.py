@@ -224,10 +224,10 @@ class GenNBVEnv(ManagerBasedRLEnv):
         Returns:
             Dictionary of observations
         """
+        print(f"[DEBUG] _get_observations called")
         # Get standard observations from parent
-        # print(f"[DEBUG] _get_observations called")
         obs = super()._get_observations()
-        # print(f"[DEBUG] super()._get_observations completed")
+        print(f"[DEBUG] super()._get_observations completed")
         
         # Add camera observations if available
         if hasattr(self.scene, 'camera'):
