@@ -203,7 +203,6 @@ def main():
     # Force exit to avoid Omniverse shutdown hang
     # sys.exit() can be caught or trigger cleanup handlers that hang.
     # os._exit() kills the process immediately.
-    import os
     os._exit(0)
 
 if __name__ == "__main__":
