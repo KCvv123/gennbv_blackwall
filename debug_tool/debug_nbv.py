@@ -13,7 +13,6 @@ from isaaclab.app import AppLauncher
 def main():
     # Parse arguments
     parser = argparse.ArgumentParser(description="Debug GenNBV Reconstruction")
-    parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
     AppLauncher.add_app_launcher_args(parser)
     args_cli = parser.parse_args()
     
