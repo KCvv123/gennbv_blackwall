@@ -148,11 +148,12 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     terminations: TerminationsCfg = TerminationsCfg()
     
     decimation: int = 1 # 50Hz control with 50Hz sim
-    episode_length_s: float = 20.0
-    
-    # NBV-specific data paths
+    # Path to the ground truth voxel grid file
+    # This file contains the 20x20x20 voxel grids for all training scenes
     voxel_grid_path: str = "data_gennbv/train/gt/train_houses3k_grid_gt.pt"
     scene_urdf_dir: str = "data_gennbv/train/urdf"
+    
+    episode_length_s: float = 20.0
     
     # Batch training settings
     scene_offset: int = 0 # Offset for scene ID selection (for batch training)
