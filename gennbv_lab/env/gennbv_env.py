@@ -103,6 +103,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
         
     def _init_nbv_buffers(self):
         """Initialize NBV-specific buffers for voxel tracking and coverage."""
+        # Cache sensor range used for depth clamping
+        self.max_depth_distance = getattr(self.cfg, "max_depth_distance", 50.0)
+
         # Load actual voxel grid from file
         # Path is relative to project root /workspace/GenNBV
         project_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
@@ -308,6 +311,10 @@ class GenNBVEnv(ManagerBasedRLEnv):
             return
 
         depth = depth.squeeze(-1) # [num_envs, H, W]
+        # Replace invalid values with a finite max range to keep rays useful
+        max_depth = getattr(self, "max_depth_distance", 50.0)
+        depth = torch.nan_to_num(depth, nan=0.0, posinf=max_depth, neginf=0.0)
+        depth = torch.clamp(depth, min=0.0, max=max_depth)
         # self.depth_buffer = depth.clone() # REMOVED: Do not overwrite deque buffer
         
         # Get Camera Pose

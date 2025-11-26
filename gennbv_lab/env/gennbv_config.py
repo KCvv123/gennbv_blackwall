@@ -158,6 +158,9 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     # Batch training settings
     scene_offset: int = 0 # Offset for scene ID selection (for batch training)
     scene_obj_dir: str = "data_gennbv/train/obj/houses3k"
+
+    # Sensor range tuning (used to clamp invalid depth returns)
+    max_depth_distance: float = 50.0
     
     # Temporal stacking settings
     buffer_size: int = 100  # Number of frames to stack (Original GenNBV)
@@ -203,5 +206,4 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             track_air_time=False,
         )
         
-
 
