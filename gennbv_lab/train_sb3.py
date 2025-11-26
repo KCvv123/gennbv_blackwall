@@ -7,7 +7,9 @@ import argparse
 import os
 import torch
 import numpy as np
+import numpy as np
 from datetime import datetime
+import time
 
 # Isaac Lab imports
 from isaaclab.app import AppLauncher
@@ -193,7 +195,20 @@ def main():
     os.makedirs(os.path.join(log_dir, "reconstructions"), exist_ok=True)
     
     print(f"[INFO] Starting training with SB3 for {total_timesteps} timesteps...")
+    
+    start_time = time.time()
     model.learn(total_timesteps=total_timesteps, callback=[checkpoint_callback, recon_callback])
+    end_time = time.time()
+    
+    elapsed_seconds = end_time - start_time
+    elapsed_hours = elapsed_seconds / 3600.0
+    
+    duration_msg = f"[INFO] Training took {elapsed_hours:.2f} hours ({elapsed_seconds:.1f} seconds)."
+    print(duration_msg)
+    
+    # Save duration to log file
+    with open(os.path.join(log_dir, "training_log.txt"), "a") as f:
+        f.write(f"{datetime.now()}: {duration_msg}\n")
     
     print("[INFO] Training complete.")
     model.save(os.path.join(log_dir, "final_model"))
