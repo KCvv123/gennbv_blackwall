@@ -96,9 +96,12 @@ def main():
             if depth is not None:
                 if depth.dim() == 4 and depth.shape[-1] == 1:
                     depth = depth.squeeze(-1)
+                # Clamp like env coverage
+                depth = torch.nan_to_num(depth, nan=0.0, posinf=env.max_depth_distance, neginf=0.0)
+                depth = torch.clamp(depth, min=0.0, max=env.max_depth_distance)
                 print(f"[Depth] Shape: {depth.shape}")
                 print(f"[Depth] Min: {depth.min().item():.4f}, Max: {depth.max().item():.4f}, Mean: {depth.mean().item():.4f}")
-                valid_mask = depth < 1000.0
+                valid_mask = depth > 0.0
                 print(f"[Depth] Valid pixels: {valid_mask.sum().item()} / {depth.numel()} ({valid_mask.float().mean().item()*100:.2f}%)")
         
         # 2. Check Prob Grid

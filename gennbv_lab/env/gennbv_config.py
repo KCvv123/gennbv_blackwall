@@ -160,7 +160,7 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     scene_obj_dir: str = "data_gennbv/train/obj/houses3k"
 
     # Sensor range tuning (used to clamp invalid depth returns)
-    max_depth_distance: float = 50.0
+    max_depth_distance: float = 5.0
 
     # Default spawn pose/action indices replicated from original config
     # Drone initial indices/pose (inside voxel grid, looking downward)
