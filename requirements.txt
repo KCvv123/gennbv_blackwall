@@ -9,8 +9,8 @@ h5py
 wandb
 tensorboard # PPO
 git+https://github.com/leggedrobotics/rsl_rl.git
-stable-baselines3==1.8.0
-shimmy>=0.2.1
+stable-baselines3>=2.0.0
+# shimmy>=0.2.1 # Not needed with SB3 2.0+
 
 # Note: torch, torchvision, torchaudio, and numpy are provided by Isaac Sim/Lab environment.
 # We do not include them here to avoid conflicts.
