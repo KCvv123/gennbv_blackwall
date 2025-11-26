@@ -30,8 +30,19 @@ settings.set_bool("/rtx/material/bindlessTextures", True)
 settings.set_bool("/rtx/hydra/material/bindlessTextures", True)
 # Increase maximum number of textures
 settings.set_int("/rtx/sceneDb/maxTextures", 16384)
-# Increase descriptor pool size (if applicable, though bindless is the main fix)
-# settings.set_int("/rtx/descriptorSets/poolSize", 100000)
+
+# Force "Eco Mode" / Rasterization-like behavior by disabling expensive RTX features
+settings.set_bool("/rtx/raytracing/enabled", False)  # Disable Ray Tracing
+settings.set_bool("/rtx/directLighting/enabled", False) # Disable complex lighting
+settings.set_bool("/rtx/indirectDiffuse/enabled", False) # Disable GI
+settings.set_bool("/rtx/reflections/enabled", False) # Disable reflections
+settings.set_bool("/rtx/post/enabled", False) # Disable post-processing
+settings.set_bool("/rtx/shadows/enabled", False) # Disable shadows
+settings.set_bool("/rtx/translucency/enabled", False) # Disable translucency
+
+# Increase descriptor pool size manually as a last resort
+settings.set_int("/rtx/descriptorSets/poolSize", 100000)
+settings.set_int("/rtx/descriptorSets/reservedPoolSize", 100000)
 
 # Import extensions after launching app
 import isaaclab.sim as sim_utils
