@@ -8,6 +8,8 @@ tqdm
 h5py
 wandb
 tensorboard # PPO
+scikit-image
+trimesh
 git+https://github.com/leggedrobotics/rsl_rl.git
 stable-baselines3>=2.0.0
 # shimmy>=0.2.1 # Not needed with SB3 2.0+
