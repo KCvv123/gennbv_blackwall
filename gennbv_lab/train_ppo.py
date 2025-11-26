@@ -71,6 +71,7 @@ class RslRlVecEnvWrapper:
         # rsl_rl expects these properties
         self.observation_space = env.observation_space["policy"]
         self.action_space = env.action_space
+        self.num_privileged_obs = None # No privileged observations for now
 
     def step(self, actions):
         obs, rew, terminated, truncated, infos = self.env.step(actions)
@@ -93,6 +94,21 @@ class RslRlVecEnvWrapper:
              return self.env.observation_manager.compute()["policy"]
         return torch.zeros(self.num_envs, self.num_obs, device=self.device)
     
+    def get_privileged_observations(self):
+        return None
+
+    @property
+    def episode_length_buf(self):
+        return self.env.episode_length_buf
+
+    @episode_length_buf.setter
+    def episode_length_buf(self, value):
+        self.env.episode_length_buf = value
+
+    @property
+    def max_episode_length(self):
+        return self.env.max_episode_length
+
     def close(self):
         self.env.close()
 
