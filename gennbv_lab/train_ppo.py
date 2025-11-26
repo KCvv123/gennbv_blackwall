@@ -33,7 +33,7 @@ settings.set_int("/rtx/sceneDb/maxTextures", 16384)
 
 # Force "Eco Mode" / Rasterization-like behavior by disabling expensive RTX features
 settings.set_bool("/rtx/raytracing/enabled", False)  # Disable Ray Tracing
-settings.set_bool("/rtx/directLighting/enabled", False) # Disable complex lighting
+settings.set_bool("/rtx/directLighting/enabled", True) # Enable direct lighting (User suggestion: keep direct light)
 settings.set_bool("/rtx/indirectDiffuse/enabled", False) # Disable GI
 settings.set_bool("/rtx/reflections/enabled", False) # Disable reflections
 settings.set_bool("/rtx/post/enabled", False) # Disable post-processing
@@ -41,8 +41,12 @@ settings.set_bool("/rtx/shadows/enabled", False) # Disable shadows
 settings.set_bool("/rtx/translucency/enabled", False) # Disable translucency
 
 # Increase descriptor pool size manually as a last resort
-settings.set_int("/rtx/descriptorSets/poolSize", 100000)
-settings.set_int("/rtx/descriptorSets/reservedPoolSize", 100000)
+# User suggestion: Increase to 500,000
+settings.set_int("/rtx/hydra/descriptorPoolSize", 500000)
+settings.set_int("/rtx/descriptorSets/maxCount", 500000)
+settings.set_int("/rtx/sceneDb/maxInstances", 500000)
+settings.set_int("/rtx/descriptorSets/poolSize", 500000)
+settings.set_int("/rtx/descriptorSets/reservedPoolSize", 500000)
 
 # Import extensions after launching app
 import isaaclab.sim as sim_utils
