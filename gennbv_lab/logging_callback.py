@@ -19,7 +19,7 @@ class ReconstructionCallBack(BaseCallback):
     def _on_step(self) -> bool:
         # Log metrics every log_freq steps
         if self.n_calls % self.log_freq == 0:
-            env = self.training_env.envs[0].env # Unwrap VecEnv -> GenNBVEnv
+            env = self.training_env.envs[0] # Unwrap VecEnv -> GenNBVEnv
             
             # 1. Log Coverage Ratio
             if hasattr(env, 'get_coverage_ratio'):
