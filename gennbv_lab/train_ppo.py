@@ -17,6 +17,9 @@ parser.add_argument("--seed", type=int, default=42, help="Seed for random number
 parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
 parser.add_argument("--enable_cameras", action="store_true", default=False, help="Enable cameras (slower).")
 parser.add_argument("--scene_offset", type=int, default=0, help="Offset for scene ID selection (for batch training).")
+parser.add_argument("--experiment_name", type=str, default="gennbv_ppo", help="Name of the experiment to run or load.")
+parser.add_argument("--load_run", type=str, default="-1", help="Name of the run to load when resume=True. If -1: will load the last run.")
+parser.add_argument("--checkpoint", type=str, default="-1", help="Checkpoint number to load. If -1: will load the last checkpoint.")
 args_cli = parser.parse_args()
 
 # Launch Isaac Sim
@@ -147,11 +150,11 @@ def main():
             "num_steps_per_env": 24, # Horizon length
             "max_iterations": 1500,  # Total training iterations
             "save_interval": 50,
-            "experiment_name": "gennbv_ppo",
+            "experiment_name": args_cli.experiment_name,
             "run_name": datetime.now().strftime("%Y-%m-%d_%H-%M-%S"),
-            "resume": False,
-            "load_run": -1,
-            "checkpoint": -1,
+            "resume": args_cli.load_run != "-1", # Resume if load_run is specified
+            "load_run": args_cli.load_run,
+            "checkpoint": int(args_cli.checkpoint), # Convert to int
             "resume_path": None,
         },
         "policy": {

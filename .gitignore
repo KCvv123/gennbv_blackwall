@@ -104,7 +104,7 @@ log
 *.pcd
 *.xyz
 *.mlp
-*.sh
+# *.sh
 *.lib
 *.whl
 *.hdr
