@@ -37,7 +37,7 @@ class SB3VecEnvWrapper(VecEnv):
         # Since SB3 2.0+ uses gymnasium, we can pass it directly or wrap it.
         action_space = env.action_space
         if hasattr(action_space, 'shape'):
-             action_space = gym.spaces.Box(
+            action_space = gym.spaces.Box(
                 low=action_space.low,
                 high=action_space.high,
                 shape=action_space.shape,

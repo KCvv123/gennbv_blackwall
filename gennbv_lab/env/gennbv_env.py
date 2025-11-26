@@ -35,6 +35,16 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Initialize parent
         super().__init__(cfg, render_mode, **kwargs)
         
+        # Override action space with explicit bounds for DroneTeleportAction
+        # This matches the "Dense Discrete" index ranges from the original GenNBV paper.
+        # Indices: [x, y, z, yaw, pitch, roll]
+        # Ranges: x:0-80, y:0-80, z:0-50, yaw:0-0, pitch:0-12, roll:0-12
+        self.action_space = gym.spaces.Box(
+            low=np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32),
+            high=np.array([80.0, 80.0, 50.0, 0.0, 12.0, 12.0], dtype=np.float32),
+            dtype=np.float32
+        )
+        
         # Manually spawn houses for each environment
         # This is necessary because each environment needs a DIFFERENT house asset (different URDF)
         # Standard Isaac Lab InteractiveScene spawns the SAME asset for all envs
