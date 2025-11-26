@@ -72,17 +72,18 @@ def main():
         
         # 1. Check Depth
         if hasattr(env.scene, "sensors") and "camera" in env.scene.sensors:
-            depth = env.scene.sensors["camera"].data.output["distance_to_image_plane"]
-            # Squeeze last dim if needed: (N, H, W, 1) -> (N, H, W)
-            if depth.dim() == 4 and depth.shape[-1] == 1:
-                depth = depth.squeeze(-1)
-                
-            print(f"[Depth] Shape: {depth.shape}")
-            print(f"[Depth] Min: {depth.min().item():.4f}, Max: {depth.max().item():.4f}, Mean: {depth.mean().item():.4f}")
-            
-            # Check for valid depth (not 1e5)
-            valid_mask = depth < 1000.0
-            print(f"[Depth] Valid pixels: {valid_mask.sum().item()} / {depth.numel()} ({valid_mask.float().mean().item()*100:.2f}%)")
+            try:
+                depth = env.scene.sensors["camera"].data.output["distance_to_image_plane"]
+            except RuntimeError as err:
+                print(f"[Depth] Camera buffer not ready: {err}")
+                depth = None
+            if depth is not None:
+                if depth.dim() == 4 and depth.shape[-1] == 1:
+                    depth = depth.squeeze(-1)
+                print(f"[Depth] Shape: {depth.shape}")
+                print(f"[Depth] Min: {depth.min().item():.4f}, Max: {depth.max().item():.4f}, Mean: {depth.mean().item():.4f}")
+                valid_mask = depth < 1000.0
+                print(f"[Depth] Valid pixels: {valid_mask.sum().item()} / {depth.numel()} ({valid_mask.float().mean().item()*100:.2f}%)")
         
         # 2. Check Prob Grid
         prob_sum = env.prob_grid.abs().sum().item()
