@@ -109,7 +109,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
         
         # Assign scenes to environments
         # Cycle through scenes (循環分配)
-        self.scene_ids = torch.arange(self.num_envs, device=self.device) % num_scenes
+        # Apply scene_offset from config
+        scene_offset = getattr(self.cfg, 'scene_offset', 0)
+        self.scene_ids = (torch.arange(self.num_envs, device=self.device) + scene_offset) % num_scenes
         
         # Load grids for all environments
         # grid_data is [num_scenes, 20, 20, 20, 4]
