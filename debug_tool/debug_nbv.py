@@ -16,10 +16,11 @@ def main():
     AppLauncher.add_app_launcher_args(parser)
     args_cli = parser.parse_args()
     
-    # Force-enable cameras even if CLI flag missing
+    # Force-enable headless rendering + cameras for server runs
+    args_cli.headless = True
     args_cli.enable_cameras = True
-    # Headless server default: no interactive window
     args_cli.no_window = True
+    args_cli.experience = ""  # let AppLauncher pick headless rendering kit
     
     # Launch Isaac Sim with headless renderer for server environments
     app_launcher = AppLauncher(args_cli)
