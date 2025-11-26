@@ -362,6 +362,15 @@ class GenNBVEnv(ManagerBasedRLEnv):
             # Occupied space: Set to 1.0 (Max)
             self.prob_grid[i, targets[:, 0], targets[:, 1], targets[:, 2]] = 1.0
             
+            # Debug logging (User requested)
+            if i == 0 and (self.common_step_counter % 100 == 0):
+                prob_sum = self.prob_grid[i].abs().sum().item()
+                scanned_sum = self.scanned_gt_grid[i, ..., 3].sum().item()
+                rays_count = ray_cast_paths.shape[0] if 'ray_cast_paths' in locals() else 0
+                print(f"[DEBUG Coverage] Step {self.common_step_counter} Env {i}: "
+                      f"Targets={len(targets)}, Rays={rays_count}, "
+                      f"ProbSum={prob_sum:.2f}, ScannedSum={scanned_sum:.2f}")
+            
         # 5. Update Tri-State Grid
         # {-1: Free, 0: Unknown, 1: Occupied}
         self.occ_grids_tri_cls = grid_occupancy_tri_cls(self.prob_grid, threshold_occu=0.5, threshold_free=0.0, return_tri_cls_only=True)

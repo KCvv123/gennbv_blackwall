@@ -1,0 +1,101 @@
+
+import torch
+import os
+import sys
+import numpy as np
+import argparse
+
+# Add project root to path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from isaaclab.app import AppLauncher
+
+def main():
+    # Parse arguments
+    parser = argparse.ArgumentParser(description="Debug GenNBV Reconstruction")
+    parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
+    AppLauncher.add_app_launcher_args(parser)
+    args_cli = parser.parse_args()
+    
+    # Launch Isaac Sim
+    app_launcher = AppLauncher(args_cli)
+    simulation_app = app_launcher.app
+
+    # Import env after launching app
+    from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
+    from gennbv_lab.env.gennbv_env import GenNBVEnv
+
+    print("[INFO] Starting Debug Script for GenNBV Reconstruction")
+    
+    # Configure environment
+    env_cfg = GenNBVEnvCfg()
+    env_cfg.scene.num_envs = 4 # Small number for debugging
+    env_cfg.scene_offset = 0
+    
+    # Create environment
+    print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...")
+    env = GenNBVEnv(cfg=env_cfg, render_mode=None)
+    
+    # Reset
+    print("[INFO] Resetting environment...")
+    obs, _ = env.reset()
+    
+    # Check sensors
+    print(f"[DEBUG] Checking sensors...")
+    if hasattr(env.scene, "sensors") and "camera" in env.scene.sensors:
+        print("[PASS] env.scene.sensors['camera'] exists.")
+    elif hasattr(env.scene, "camera"):
+        print("[WARN] env.scene.sensors['camera'] NOT found, but env.scene.camera exists.")
+    else:
+        print("[FAIL] Camera sensor not found in scene!")
+        
+    # Pre-allocate actions
+    # 6D: [x, y, z, yaw, pitch, roll]
+    # Ranges: 0-80, 0-80, 0-50, 0, 0-12, 0-12
+    actions = torch.zeros((env.num_envs, 6), device=env.device, dtype=torch.float32)
+    actions[:, 0] = 40.0 # Middle X
+    actions[:, 1] = 40.0 # Middle Y
+    actions[:, 2] = 25.0 # Middle Z
+        
+    # Step loop
+    print("[INFO] Stepping environment...")
+    for i in range(10):
+        obs, rew, terminated, truncated, info = env.step(actions)
+        
+        # Debug Prints
+        print(f"\n--- Step {i} ---")
+        
+        # 1. Check Depth
+        if hasattr(env.scene, "sensors") and "camera" in env.scene.sensors:
+            depth = env.scene.sensors["camera"].data.output["distance_to_image_plane"]
+            # Squeeze last dim if needed: (N, H, W, 1) -> (N, H, W)
+            if depth.dim() == 4 and depth.shape[-1] == 1:
+                depth = depth.squeeze(-1)
+                
+            print(f"[Depth] Shape: {depth.shape}")
+            print(f"[Depth] Min: {depth.min().item():.4f}, Max: {depth.max().item():.4f}, Mean: {depth.mean().item():.4f}")
+            
+            # Check for valid depth (not 1e5)
+            valid_mask = depth < 1000.0
+            print(f"[Depth] Valid pixels: {valid_mask.sum().item()} / {depth.numel()} ({valid_mask.float().mean().item()*100:.2f}%)")
+        
+        # 2. Check Prob Grid
+        prob_sum = env.prob_grid.abs().sum().item()
+        prob_nonzero = (env.prob_grid != 0).sum().item()
+        print(f"[ProbGrid] Abs Sum: {prob_sum:.4f}, Non-zero voxels: {prob_nonzero}")
+        
+        # 3. Check Scanned GT Grid
+        scanned_sum = env.scanned_gt_grid[..., 3].sum().item()
+        print(f"[ScannedGT] Occupancy Sum: {scanned_sum:.4f}")
+        
+        # 4. Check Coverage Ratio
+        coverage = env.get_coverage_ratio()
+        print(f"[Coverage] Mean Ratio: {coverage.mean().item():.4f}")
+        print(f"[Coverage] Per Env: {coverage.tolist()}")
+        
+    print("[INFO] Debugging Complete.")
+    env.close()
+    simulation_app.close()
+
+if __name__ == "__main__":
+    main()
