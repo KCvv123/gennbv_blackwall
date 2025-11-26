@@ -75,8 +75,8 @@ def main():
     actions = torch.zeros((env.num_envs, 6), device=env.device, dtype=torch.float32)
     actions[:, 0] = 40.0 # Middle X
     actions[:, 1] = 40.0 # Middle Y
-    actions[:, 2] = 50.0 # High Z
-    actions[:, 4] = 6.0  # Neutral pitch for horizontal view
+    actions[:, 2] = 10.0 # Within grid Z
+    actions[:, 4] = 0.0  # Pitch index -> -0.5*pi (looking downward)
         
     # Step loop
     print("[INFO] Stepping environment...")
