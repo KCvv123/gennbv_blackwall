@@ -118,20 +118,26 @@ def main():
     
     # PPO Configuration
     agent_cfg = {
-        "seed": args_cli.seed,
-        "device": env.device,
-        "num_steps_per_env": 24, # Horizon length
-        "max_iterations": 1500,  # Total training iterations
-        "empirical_normalization": False,
+        "runner": {
+            "policy_class_name": "ActorCritic",
+            "algorithm_class_name": "PPO",
+            "num_steps_per_env": 24, # Horizon length
+            "max_iterations": 1500,  # Total training iterations
+            "save_interval": 50,
+            "experiment_name": "gennbv_ppo",
+            "run_name": datetime.now().strftime("%Y-%m-%d_%H-%M-%S"),
+            "resume": False,
+            "load_run": -1,
+            "checkpoint": -1,
+            "resume_path": None,
+        },
         "policy": {
-            "class_name": "ActorCritic",
             "init_noise_std": 1.0,
             "actor_hidden_dims": [512, 256, 128],
             "critic_hidden_dims": [512, 256, 128],
             "activation": "elu",
         },
         "algorithm": {
-            "class_name": "PPO",
             "value_loss_coef": 1.0,
             "use_clipped_value_loss": True,
             "clip_param": 0.2,
@@ -145,14 +151,11 @@ def main():
             "desired_kl": 0.01,
             "max_grad_norm": 1.0,
         },
-        "save_interval": 50,
-        "experiment_name": "gennbv_ppo",
-        "run_name": datetime.now().strftime("%Y-%m-%d_%H-%M-%S"),
-        "logger": "tensorboard",
+        "seed": args_cli.seed,
     }
     
     # Create log directory
-    log_dir = os.path.join("logs", agent_cfg["experiment_name"], agent_cfg["run_name"])
+    log_dir = os.path.join("logs", agent_cfg["runner"]["experiment_name"], agent_cfg["runner"]["run_name"])
     print(f"[INFO] Logging to: {log_dir}")
     
     # Create runner
@@ -160,7 +163,7 @@ def main():
     
     # Start training
     print("[INFO] Starting training...")
-    runner.learn(num_learning_iterations=agent_cfg["max_iterations"], init_at_random_ep_len=True)
+    runner.learn(num_learning_iterations=agent_cfg["runner"]["max_iterations"], init_at_random_ep_len=True)
     
     print("[INFO] Training complete.")
     env.close()
