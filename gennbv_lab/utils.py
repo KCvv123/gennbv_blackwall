@@ -519,3 +519,94 @@ def get_all_urdf_paths(urdf_dir: str) -> list[str]:
     urdf_files.sort()
     
     return urdf_files
+
+
+def backproject_depth_to_world(depth, camera_pos_w, camera_quat_w, fov=90.0, width=64, height=64):
+    """
+    Backproject depth image to 3D points in world frame.
+    
+    Args:
+        depth: [num_envs, H, W]
+        camera_pos_w: [num_envs, 3]
+        camera_quat_w: [num_envs, 4] (w, x, y, z)
+        fov: Field of view in degrees
+        width: Image width
+        height: Image height
+        
+    Returns:
+        points_w: [num_envs, H, W, 3]
+    """
+    device = depth.device
+    num_envs = depth.shape[0]
+    
+    # Intrinsics
+    # f = W / (2 * tan(FOV / 2))
+    # For 90 deg, tan(45) = 1, so f = W / 2 = 32
+    f = width / (2 * np.tan(np.deg2rad(fov) / 2))
+    cx = width / 2
+    cy = height / 2
+    
+    # Meshgrid
+    u, v = torch.meshgrid(torch.arange(width, device=device), torch.arange(height, device=device), indexing='xy')
+    u = u.float()
+    v = v.float()
+    
+    # Backproject to Camera Frame
+    # x = (u - cx) * z / f
+    # y = (v - cy) * z / f
+    # z = depth
+    
+    # Expand for batch
+    u = u.unsqueeze(0).expand(num_envs, -1, -1)
+    v = v.unsqueeze(0).expand(num_envs, -1, -1)
+    
+    z_c = depth
+    x_c = (u - cx) * z_c / f
+    y_c = (v - cy) * z_c / f
+    
+    # Stack: [num_envs, H, W, 3]
+    points_c = torch.stack([x_c, y_c, z_c], dim=-1)
+    
+    # Transform to World Frame
+    # R * p + t
+    
+    # Convert quat to rotation matrix
+    # Isaac Lab uses (w, x, y, z) convention
+    w, x, y, z = camera_quat_w[:, 0], camera_quat_w[:, 1], camera_quat_w[:, 2], camera_quat_w[:, 3]
+    
+    # R = [1-2(y^2+z^2)  2(xy-zw)      2(xz+yw)]
+    #     [2(xy+zw)      1-2(x^2+z^2)  2(yz-xw)]
+    #     [2(xz-yw)      2(yz+xw)      1-2(x^2+y^2)]
+    
+    xx = x * x
+    yy = y * y
+    zz = z * z
+    xy = x * y
+    xz = x * z
+    yz = y * z
+    xw = x * w
+    yw = y * w
+    zw = z * w
+    
+    rot_mat = torch.stack([
+        1 - 2 * (yy + zz), 2 * (xy - zw), 2 * (xz + yw),
+        2 * (xy + zw), 1 - 2 * (xx + zz), 2 * (yz - xw),
+        2 * (xz - yw), 2 * (yz + xw), 1 - 2 * (xx + yy)
+    ], dim=-1).reshape(num_envs, 3, 3)
+    
+    # Apply rotation
+    # points_c: [num_envs, H, W, 3]
+    # rot_mat: [num_envs, 3, 3]
+    # We need to broadcast rot_mat
+    
+    # Reshape points for matmul
+    points_c_flat = points_c.reshape(num_envs, -1, 3) # [num_envs, N, 3]
+    
+    # points_w = (R @ points_c.T).T + t
+    # But with batch: points_w = points_c @ R.T + t
+    
+    points_w_flat = torch.bmm(points_c_flat, rot_mat.transpose(1, 2)) + camera_pos_w.unsqueeze(1)
+    
+    points_w = points_w_flat.reshape(num_envs, height, width, 3)
+    
+    return points_w

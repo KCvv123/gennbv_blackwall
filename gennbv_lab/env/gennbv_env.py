@@ -83,8 +83,6 @@ class GenNBVEnv(ManagerBasedRLEnv):
             # Spawn the asset
             # We use the env_origins from the scene to place it correctly
             # Actually, since we are spawning UNDER /World/envs/env_{i}, 
-            # and env_{i} is already transformed by the Cloner, 
-            # we should spawn at (0,0,0) LOCAL to env_{i}.
             spawn_cfg.func(prim_path, spawn_cfg)
             
         print(f"[GenNBVEnv] Successfully spawned {self.num_envs} houses.")
@@ -95,8 +93,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         """Initialize NBV-specific buffers for voxel tracking and coverage."""
         # Load actual voxel grid from file
         grid_path = os.path.join(
-            os.path.dirname(__file__), 
-            f"../../{self.cfg.voxel_grid_path}"
+            os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
+            "data_gennbv/train/voxel_grid/houses3k/20_20_20/train.pt"
         )
         
         print(f"[GenNBVEnv] Loading voxel grid from: {grid_path}")
@@ -132,44 +130,42 @@ class GenNBVEnv(ManagerBasedRLEnv):
         self.voxel_size_gt = voxel_size_all[self.scene_ids] # [num_envs, 3]
         
         # Grid spatial range (for coordinate conversion)
-        x_range = grid_data[:, -1, 0, 0, 0:1] - grid_data[:, 0, 0, 0, 0:1]
-        y_range = grid_data[:, 0, -1, 0, 1:2] - grid_data[:, 0, 0, 0, 1:2]
-        z_range = grid_data[:, 0, 0, -1, 2:3] - grid_data[:, 0, 0, 0, 2:3]
-        range_all = torch.cat([
-            x_range / 2, -x_range / 2,      # x_max, x_min
-            y_range / 2, -y_range / 2,      # y_max, y_min
-            z_range, torch.zeros_like(z_range)  # z_max, z_min
-        ], dim=-1).to(self.device)  # [num_scenes, 6]
-        self.range_gt = range_all[self.scene_ids] # [num_envs, 6]
+        range_min = grid_data[:, 0, 0, 0, :3].to(self.device)
+        range_max = grid_data[:, -1, -1, -1, :3].to(self.device)
+        range_gt_all = torch.cat([range_min, range_max], dim=-1) # [num_scenes, 6]
+        self.range_gt = range_gt_all[self.scene_ids] # [num_envs, 6]
         
         print(f"[GenNBVEnv] Voxel size: {self.voxel_size_gt[0]}")
         print(f"[GenNBVEnv] Valid voxels (mean): {self.num_valid_voxel_gt.float().mean().item():.1f}")
         
         # Initialize scanned voxel grid (tracks which voxels have been observed)
-        self.scanned_gt_grid = torch.zeros_like(self.grid_gt)
+        self.scanned_gt_grid = torch.zeros(self.num_envs, *grid_shape, 4, device=self.device)
+        
+        # prob_grid: Probabilistic Occupancy Grid (Estimated Map)
+        # Initialized to 0 (Unknown)
+        self.prob_grid = torch.zeros(self.num_envs, *grid_shape, device=self.device)
+        
+        # occ_grids_tri_cls: Tri-state Grid {-1: Free, 0: Unknown, 1: Occupied}
+        # Initialized to 0
+        self.occ_grids_tri_cls = torch.zeros(self.num_envs, *grid_shape, device=self.device)
         
         # Observation and action buffers for temporal stacking
         self.buffer_size = getattr(self.cfg, 'buffer_size', 4)
         
         # Buffer for depth images (if using visual observations)
-        self.depth_buffer = deque(maxlen=self.buffer_size)
-        for _ in range(self.buffer_size):
-            # Initialize with zeros matching camera resolution (64x64)
-            self.depth_buffer.append(
-                torch.zeros((self.num_envs, 64, 64), device=self.device)
-            )
+        self.depth_buffer = torch.zeros(self.num_envs, 64, 64, device=self.device)
             
         # Buffer for grayscale images (for original GenNBV observation)
-        self.grayscale_buffer = deque(maxlen=self.buffer_size)
-        for _ in range(self.buffer_size):
+        self.grayscale_buffer = deque(maxlen=self.cfg.buffer_size)
+        for _ in range(self.cfg.buffer_size):
             # Initialize with zeros matching camera resolution (64x64)
             self.grayscale_buffer.append(
                 torch.zeros((self.num_envs, 1, 64, 64), device=self.device)
             )
         
         # Buffer for actions (for observation)
-        self.action_history_buffer = deque(maxlen=self.buffer_size)
-        for _ in range(self.buffer_size):
+        self.action_history_buffer = deque(maxlen=self.cfg.buffer_size)
+        for _ in range(self.cfg.buffer_size):
             self.action_history_buffer.append(
                 torch.zeros((self.num_envs, 5), device=self.device)  # 5D actions
             )
@@ -202,6 +198,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
             
             # Reset scanned grid for these environments
             self.scanned_gt_grid[env_ids] = 0
+            self.prob_grid[env_ids] = 0
+            self.occ_grids_tri_cls[env_ids] = 0
     
     def _get_observations(self) -> dict:
         """Compute observations including camera data.
@@ -268,122 +266,93 @@ class GenNBVEnv(ManagerBasedRLEnv):
         return obs, rewards, terminated, truncated, info
     
     def _update_coverage(self):
-        """Update scanned voxel grid based on current camera view.
+        """Update coverage and probabilistic grid using raycasting."""
+        # Fetch depth from camera
+        depth = self.scene.sensors["camera"].data.output["distance_to_image_plane"]
+        depth = depth.squeeze(-1) # [num_envs, H, W]
+        self.depth_buffer = depth.clone()
         
-        Performs raycasting from camera to observed points to mark voxels as free/occupied.
-        """
-        # Get camera data
-        # Depth: (num_envs, H, W)
-        # Access camera via sensors dictionary since direct attribute access failed
-        camera = self.scene.sensors["camera"]
-        depth = camera.data.output["distance_to_image_plane"]
-        if depth.dim() == 4 and depth.shape[-1] == 1:
-            depth = depth.squeeze(-1)
+        # Get Camera Pose
+        camera_pos_w = self.scene.sensors["camera"].data.pos_w
+        camera_quat_w = self.scene.sensors["camera"].data.quat_w_world
         
-        # Intrinsics: (num_envs, 3, 3)
-        intrinsics = camera.data.intrinsic_matrices
+        # Import utils locally to avoid circular imports
+        from gennbv_lab.utils import backproject_depth_to_world, scanned_pts_to_idx_3D, pose_coord_to_idx_3D, bresenham3D_pycuda, grid_occupancy_tri_cls
         
-        # Camera Pose: (num_envs, 3) pos, (num_envs, 4) quat
-        # We need 4x4 matrices for backprojection
+        # 1. Backproject Depth to 3D Points (World Frame)
+        # [num_envs, H, W, 3]
+        points_w = backproject_depth_to_world(depth, camera_pos_w, camera_quat_w)
         
-        # Construct pose matrices
-        pos = camera.data.pos_w
-        quat = camera.data.quat_w_world if hasattr(camera.data, "quat_w_world") else camera.data.quat_w
+        # Flatten points
+        points_w_flat = points_w.reshape(self.num_envs, -1, 3)
         
-        # Convert quat to rotation matrix
-        # Using pytorch3d or similar if available, or manual implementation
-        # Isaac Lab uses (w, x, y, z) convention
+        # 2. Map to Voxel Indices (Target Points)
+        # Transform to Local Frame (relative to env origin)
+        env_origins = self.scene.env_origins.unsqueeze(1) # [num_envs, 1, 3]
+        points_l = points_w_flat - env_origins
         
-        # Simple quat to rot matrix
-        b, c, d, a = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3] # w, x, y, z
+        # Convert to list of tensors for utils
+        # utils.scanned_pts_to_idx_3D expects list of [N, 3] tensors
+        points_l_list = [p for p in points_l]
         
-        # R = [1-2y^2-2z^2, 2xy-2zw, 2xz+2yw]
-        #     [2xy+2zw, 1-2x^2-2z^2, 2yz-2xw]
-        #     [2xz-2yw, 2yz+2xw, 1-2x^2-2y^2]
-        
-        # Wait, standard formula for (w, x, y, z) is:
-        # R = [1-2(y^2+z^2)  2(xy-zw)      2(xz+yw)]
-        #     [2(xy+zw)      1-2(x^2+z^2)  2(yz-xw)]
-        #     [2(xz-yw)      2(yz+xw)      1-2(x^2+y^2)]
-        
-        # Let's use a helper if possible, but manual is fine for batch
-        # w=b, x=c, y=d, z=a
-        
-        # Actually, let's use math_utils from Isaac Lab if available, but to be safe/fast:
-        # Re-map to x, y, z, w for standard formulas if needed, but here:
-        w, x, y, z = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3]
-        
-        xx = x * x
-        yy = y * y
-        zz = z * z
-        xy = x * y
-        xz = x * z
-        yz = y * z
-        xw = x * w
-        yw = y * w
-        zw = z * w
-        
-        rot_mat = torch.stack([
-            1 - 2 * (yy + zz), 2 * (xy - zw), 2 * (xz + yw),
-            2 * (xy + zw), 1 - 2 * (xx + zz), 2 * (yz - xw),
-            2 * (xz - yw), 2 * (yz + xw), 1 - 2 * (xx + yy)
-        ], dim=-1).reshape(-1, 3, 3)
-        
-        # Construct 4x4 pose matrices
-        poses = torch.eye(4, device=self.device).unsqueeze(0).repeat(self.num_envs, 1, 1)
-        poses[:, :3, :3] = rot_mat
-        poses[:, :3, 3] = pos
-        
-        # 1. Backproject depth to 3D points
-        # points_world: (num_envs, H*W, 3)
-        points_world = depth_to_pointcloud(depth, intrinsics, poses, device=self.device)
-        
-        # 2. Convert points to voxel indices
-        # pts_target_idxs: list of (num_valid_pts, 3) tensors
-        pts_target_idxs = scanned_pts_to_idx_3D(
-            list(points_world), # Expects list of tensors
-            self.range_gt,
-            self.voxel_size_gt,
-            map_size=20 # Grid size is 20x20x20
-        )
-        
-        # 3. Convert camera positions to voxel indices (source points)
-        # poses_idx: (num_envs, 3)
-        pts_source_idx = pose_coord_to_idx_3D(
-            pos,
+        pts_idx_all = scanned_pts_to_idx_3D(
+            points_l_list,
             self.range_gt,
             self.voxel_size_gt,
             map_size=20
         )
         
-        # 4. Raycasting
-        # We need to process each environment
-        # bresenham3D_pycuda expects batched source and target, but target is a list of variable length
-        # We might need to loop or batch carefully.
-        # The original code likely looped or flattened.
-        # scanned_pts_to_idx_3D returns a list.
+        # 3. Map Camera Pose to Voxel Indices (Source Points)
+        # Camera position in local frame
+        camera_pos_l = camera_pos_w - self.scene.env_origins
+        
+        pose_idx_3D = pose_coord_to_idx_3D(
+            camera_pos_l,
+            self.range_gt,
+            self.voxel_size_gt,
+            map_size=20
+        )
+        
+        # 4. Raycasting Update
+        occ_grids = torch.zeros(self.num_envs, 20, 20, 20, dtype=torch.float32, device=self.device)
         
         for i in range(self.num_envs):
-            target_pts = pts_target_idxs[i]
-            if len(target_pts) == 0:
+            # Get valid target points for this env
+            targets = pts_idx_all[i] # [N, 3]
+            source = pose_idx_3D[i:i+1] # [1, 3]
+            
+            if len(targets) == 0:
                 continue
                 
-            source_pt = pts_source_idx[i].unsqueeze(0) # (1, 3)
+            targets = torch.unique(targets, dim=0)
             
-            # Raycasting
-            # trajectory_pts: (num_rays * max_pts, 3)
-            if PYCUDA_AVAILABLE:
-                trajectory_pts = bresenham3D_pycuda(source_pt, target_pts, map_size=20)
-            else:
-                trajectory_pts = bresenham3D_warp(source_pt, target_pts, map_size=20)
-                
-            # 5. Update grid
-            # Mark visited voxels as free (0) or occupied (1)
-            # Actually, GenNBV logic:
-            # - Ray trace marks free space
-            # - End points mark occupied space (if within range)
-            # But scanned_gt_grid tracks *observed* voxels.
-            # Usually:
+            # Mark hits (Occupancy) for GT update
+            occ_grids[i, targets[:, 0], targets[:, 1], targets[:, 2]] = 1.0
+            
+            # Raycast (Free Space)
+            # bresenham3D_pycuda returns points along the ray
+            ray_cast_paths = bresenham3D_pycuda(pts_source=source, pts_target=targets, map_size=20)
+            
+            # Update Log-Odds
+            # Free space: -0.05
+            if len(ray_cast_paths) > 0:
+                self.prob_grid[i, ray_cast_paths[:, 0], ray_cast_paths[:, 1], ray_cast_paths[:, 2]] -= 0.05
+            
+            # Occupied space: Set to 1.0 (Max)
+            self.prob_grid[i, targets[:, 0], targets[:, 1], targets[:, 2]] = 1.0
+            
+        # 5. Update Tri-State Grid
+        # {-1: Free, 0: Unknown, 1: Occupied}
+        self.occ_grids_tri_cls = grid_occupancy_tri_cls(self.prob_grid, threshold_occu=0.5, threshold_free=0.0, return_tri_cls_only=True)
+        
+        # 6. Update Ground Truth Coverage (Oracle)
+        # Only update if we see an occupied voxel in GT
+        gt_occupancy = self.grid_gt[..., 3]
+        
+        self.scanned_gt_grid[..., 3] = torch.clamp(
+            self.scanned_gt_grid[..., 3] + occ_grids * gt_occupancy,
+            min=0.0, max=1.0
+        )
             # - scanned_gt_grid[..., 3] = 1 (observed)
             # - scanned_gt_grid[..., 0-2] = coordinates?
             # Or scanned_gt_grid stores the *ground truth* values of observed voxels?

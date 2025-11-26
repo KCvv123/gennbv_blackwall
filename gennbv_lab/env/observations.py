@@ -152,18 +152,21 @@ def voxel_grid_obs(env: ManagerBasedRLEnv) -> torch.Tensor:
     
     Returns:
         Flattened voxel grid occupancy (num_envs, 8000).
+        Uses occ_grids_tri_cls {-1: Free, 0: Unknown, 1: Occupied}
     """
-    # Check if env has scanned grid
-    if not hasattr(env, 'scanned_gt_grid'):
-        return torch.zeros((env.num_envs, 8000), device=env.device)
+    # Check if env has tri-state grid
+    if hasattr(env, 'occ_grids_tri_cls'):
+        grid = env.occ_grids_tri_cls
+        return grid.reshape(env.num_envs, -1)
+        
+    # Fallback to scanned_gt_grid if tri-state not available
+    if hasattr(env, 'scanned_gt_grid'):
+        # scanned_gt_grid: [num_envs, 20, 20, 20, 4]
+        # We only need the occupancy channel (index 3)
+        occupancy = env.scanned_gt_grid[..., 3]
+        return occupancy.reshape(env.num_envs, -1)
     
-    # scanned_gt_grid: [num_envs, 20, 20, 20, 4]
-    # We only need the occupancy channel (index 3)
-    # Shape: [num_envs, 20, 20, 20]
-    occupancy = env.scanned_gt_grid[..., 3]
-    
-    # Flatten: [num_envs, 8000]
-    return occupancy.reshape(env.num_envs, -1)
+    return torch.zeros((env.num_envs, 8000), device=env.device)
 
 
 # Configuration classes
