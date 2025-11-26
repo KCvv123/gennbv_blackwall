@@ -34,9 +34,13 @@ class SB3VecEnvWrapper(VecEnv):
         # Action space (5D continuous)
         action_space = env.action_space
         if hasattr(action_space, 'shape'):
-             action_space = gym.spaces.Box(
-                low=action_space.low,
-                high=action_space.high,
+            # SB3 requires finite bounds. If env bounds are inf, we clamp them to a large range.
+            low = np.where(np.isinf(action_space.low), -1000.0, action_space.low)
+            high = np.where(np.isinf(action_space.high), 1000.0, action_space.high)
+            
+            action_space = gym.spaces.Box(
+                low=low,
+                high=high,
                 shape=action_space.shape,
                 dtype=np.float32
             )
