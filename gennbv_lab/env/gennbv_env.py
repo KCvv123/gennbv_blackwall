@@ -152,9 +152,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Buffer for depth images (if using visual observations)
         self.depth_buffer = deque(maxlen=self.buffer_size)
         for _ in range(self.buffer_size):
-            # Initialize with zeros matching camera resolution
+            # Initialize with zeros matching camera resolution (64x64)
             self.depth_buffer.append(
-                torch.zeros((self.num_envs, 240, 320), device=self.device)
+                torch.zeros((self.num_envs, 64, 64), device=self.device)
             )
             
         # Buffer for grayscale images (for original GenNBV observation)
@@ -166,9 +166,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
             )
         
         # Buffer for actions (for observation)
-        self.action_buffer = deque(maxlen=self.buffer_size)
+        self.action_history_buffer = deque(maxlen=self.buffer_size)
         for _ in range(self.buffer_size):
-            self.action_buffer.append(
+            self.action_history_buffer.append(
                 torch.zeros((self.num_envs, 5), device=self.device)  # 5D actions
             )
         
@@ -246,7 +246,7 @@ class GenNBVEnv(ManagerBasedRLEnv):
             Tuple of (observations, rewards, dones, truncated, info)
         """
         # Store action in buffer
-        self.action_buffer.append(action.clone())
+        self.action_history_buffer.append(action.clone())
         
         # Execute parent step
         obs, rewards, terminated, truncated, info = super().step(action)
