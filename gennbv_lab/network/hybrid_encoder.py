@@ -75,7 +75,7 @@ class Hybrid_Encoder(BaseFeaturesExtractor):
 
         # action
         action_input = observations[:, :self.state_input_shape[0]]  # [num_env, buffer_size*action_size]
-        action_input = action_input.view(num_env, -1, 5)
+        action_input = action_input.view(num_env, -1, 6)
         action_input = self.positional_encoding(action_input).view(num_env, -1)
         feature_action = self.naive_encoder_action(action_input)    # [num_env, 256]
 

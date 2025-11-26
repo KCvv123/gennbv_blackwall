@@ -20,29 +20,33 @@ def surface_coverage_reward(env: ManagerBasedRLEnv) -> torch.Tensor:
         # Fallback if env doesn't have NBV buffers
         return torch.zeros(env.num_envs, device=env.device)
     
-    # Compute current coverage count (not ratio)
-    # get_coverage_count returns (num_envs,) - number of covered voxels
-    if hasattr(env, 'get_coverage_count'):
-        current_coverage = env.get_coverage_count()
-    elif hasattr(env, 'get_coverage_ratio'):
-        # Fallback to ratio if count not available (should not happen)
+    # Compute current coverage ratio (0-1)
+    # get_coverage_ratio returns (num_envs,)
+    if hasattr(env, 'get_coverage_ratio'):
         current_coverage = env.get_coverage_ratio()
+    elif hasattr(env, 'get_coverage_count'):
+        # Fallback: convert count to ratio if needed, but ratio is preferred for 1000x scale
+        # Assuming max voxels is known or stored
+        # For now, just use count if ratio not available, but this might break scaling
+        current_coverage = env.get_coverage_count() / env.num_valid_voxel_gt
     else:
         current_coverage = torch.zeros(env.num_envs, device=env.device)
     
     # Get previous coverage from buffer
     env.reward_ratio_buf.append(current_coverage)
     
-    # Reward is the delta (increase in coverage)
+    # Reward is the delta (increase in coverage ratio)
+    # Scale (1000.0) is applied in config
     reward = env.reward_ratio_buf[-1] - env.reward_ratio_buf[-2]
     
     return reward
 
 
 def path_length_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:
-    """Penalty for long paths.
+    """Penalty for path length (time step).
     
     Encourages the agent to complete the task efficiently.
+    Returns -1.0 for every step.
     
     Args:
         env: The environment instance
@@ -50,12 +54,8 @@ def path_length_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:
     Returns:
         Penalty tensor of shape (num_envs,)
     """
-    current_length = env.episode_length_buf.clone().float()
-    
-    # Penalize steps beyond 30 (configurable threshold)
-    extra_steps = torch.clamp(current_length - 30, min=0, max=2)
-    
-    return -extra_steps
+    # Simple time penalty: -1.0 per step
+    return -torch.ones(env.num_envs, device=env.device)
 
 
 def collision_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:

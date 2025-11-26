@@ -38,13 +38,14 @@ class DroneCfg(RigidObjectCfg):
 
 from isaaclab.managers import ActionTermCfg
 
-from gennbv_lab.env.actions import DroneVelocityActionCfg
+from gennbv_lab.env.actions import DroneTeleportActionCfg
 
 @configclass  
 class ActionsCfg:
     """Action specifications for the environment."""
-    # 5D velocity control: [vx, vy, vz, yaw_rate, pitch_rate]
-    body_velocity: DroneVelocityActionCfg = DroneVelocityActionCfg(asset_name="drone")
+    # 6D Teleportation control: [x, y, z, yaw, pitch, roll] (Indices scaled to pose)
+    # This matches the "Dense Discrete" action space of the original GenNBV
+    teleport_pose: DroneTeleportActionCfg = DroneTeleportActionCfg(asset_name="drone")
 
 from gennbv_lab.env.observations import (
     voxel_grid_obs,
@@ -102,20 +103,28 @@ class EventCfg:
 @configclass
 class RewardsCfg:
     """Reward terms for the environment - NBV-specific."""
-    # Main NBV reward: surface coverage increase - use direct instantiation  
-    # Use Voxel Count (0-1600) instead of Ratio (0-1) for natural scaling
-    surface_coverage = RewTerm(func=surface_coverage_reward, weight=1.0)
+    # Main NBV reward: surface coverage increase
+    # Original Scale: 1000.0 (Ratio-based)
+    # The reward function itself should return the ratio delta.
+    surface_coverage = RewTerm(func=surface_coverage_reward, weight=1000.0)
     
     # Efficiency rewards/penalties
-    # Functions return NEGATIVE values (penalties), so weights must be POSITIVE.
-    # path_length_penalty returns -(length - 30). Weight 0.1 -> -0.1 * (length-30)
-    path_length = RewTerm(func=path_length_penalty, weight=0.1)
-    # collision_penalty returns -1.0. Weight 1.0 -> -1.0
+    # path_length_penalty: -1.0 per step (or similar time penalty)
+    # Original Scale: 5.0
+    path_length = RewTerm(func=path_length_penalty, weight=5.0)
+    
+    # collision_penalty: -1.0 on collision
+    # Original Scale: 1.0 (Wait, config says collision = -10? No, user said termination=50)
+    # User Request: "coverage ratio×1000 + short-path=5 + termination=50"
+    # Collision is usually handled via termination or separate penalty.
+    # Let's keep collision at 1.0 (so -1.0 total) or adjust if needed.
+    # Original config: collision = -10 (commented out?), termination = 50.
+    # Let's stick to user request: termination=50.
     collision = RewTerm(func=collision_penalty, weight=1.0)
     
     # Termination penalty
-    # termination_penalty returns -1.0. Weight 10.0 -> -10.0
-    early_termination = RewTerm(func=termination_penalty, weight=10.0)
+    # termination_penalty returns -1.0. Weight 50.0 -> -50.0
+    early_termination = RewTerm(func=termination_penalty, weight=50.0)
 
 from gennbv_lab.env.terminations import episode_timeout
 

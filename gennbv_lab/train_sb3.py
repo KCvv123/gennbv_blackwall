@@ -86,7 +86,7 @@ def main():
                 "transformer_params": [[1, 256], [1, 256]],
                 "append_hidden_shapes": [256, 256]
             },
-            state_input_shape=(100 * 5,),  # buffer_size(100) * action_dim(5)
+            state_input_shape=(100 * 6,),  # buffer_size(100) * action_dim(6)
             visual_input_shape=(100, 64, 64) # buffer_size(100), H, W
         )
     )

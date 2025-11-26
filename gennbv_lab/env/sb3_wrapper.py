@@ -18,11 +18,11 @@ class SB3VecEnvWrapper(VecEnv):
         self.num_envs = env.num_envs
         
         # Define observation space (Flattened: Action History + Voxel Grid + Grayscale History)
-        # Action History: buffer_size * action_dim = 100 * 5 = 500
+        # Action History: buffer_size * action_dim = 100 * 6 = 600
         # Voxel Grid: 8000
         # Grayscale History: buffer_size * H * W = 100 * 64 * 64 = 409600
-        # Total: 500 + 8000 + 409600 = 418100
-        self.obs_dim = 500 + 8000 + 409600
+        # Total: 600 + 8000 + 409600 = 418200
+        self.obs_dim = 600 + 8000 + 409600
         
         # SB3 expects a Box space
         observation_space = gym.spaces.Box(
