@@ -20,6 +20,7 @@ parser.add_argument("--scene_offset", type=int, default=0, help="Offset for scen
 parser.add_argument("--experiment_name", type=str, default="gennbv_ppo", help="Name of the experiment to run or load.")
 parser.add_argument("--load_run", type=str, default="-1", help="Name of the run to load when resume=True. If -1: will load the last run.")
 parser.add_argument("--checkpoint", type=str, default="-1", help="Checkpoint number to load. If -1: will load the last checkpoint.")
+parser.add_argument("--max_iterations", type=int, default=1500, help="Number of training iterations.")
 args_cli = parser.parse_args()
 
 # Launch Isaac Sim
@@ -148,7 +149,7 @@ def main():
             "policy_class_name": "ActorCritic",
             "algorithm_class_name": "PPO",
             "num_steps_per_env": 24, # Horizon length
-            "max_iterations": 1500,  # Total training iterations
+            "max_iterations": args_cli.max_iterations,  # Total training iterations
             "save_interval": 50,
             "experiment_name": args_cli.experiment_name,
             "run_name": datetime.now().strftime("%Y-%m-%d_%H-%M-%S"),

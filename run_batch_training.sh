@@ -3,8 +3,8 @@ set -e # Exit on error
 
 # Configuration
 NUM_ENVS=64
-MAX_ITERATIONS=500 # Adjust as needed per batch
-COMMON_ARGS="--num_envs $NUM_ENVS --headless --enable_cameras"
+MAX_ITERATIONS=1500 # Match original training volume (1500 iters * 4 batches)
+COMMON_ARGS="--num_envs $NUM_ENVS --headless --enable_cameras --max_iterations $MAX_ITERATIONS"
 
 echo "=================================================="
 echo "Starting GenNBV Batch Training (Total 256 Scenes)"
