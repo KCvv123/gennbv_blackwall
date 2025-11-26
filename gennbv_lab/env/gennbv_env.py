@@ -153,7 +153,11 @@ class GenNBVEnv(ManagerBasedRLEnv):
         self.buffer_size = getattr(self.cfg, 'buffer_size', 4)
         
         # Buffer for depth images (if using visual observations)
-        self.depth_buffer = torch.zeros(self.num_envs, 64, 64, device=self.device)
+        self.depth_buffer = deque(maxlen=self.cfg.buffer_size)
+        for _ in range(self.cfg.buffer_size):
+            self.depth_buffer.append(
+                torch.zeros((self.num_envs, 64, 64), device=self.device)
+            )
             
         # Buffer for grayscale images (for original GenNBV observation)
         self.grayscale_buffer = deque(maxlen=self.cfg.buffer_size)
@@ -270,7 +274,7 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # Fetch depth from camera
         depth = self.scene.sensors["camera"].data.output["distance_to_image_plane"]
         depth = depth.squeeze(-1) # [num_envs, H, W]
-        self.depth_buffer = depth.clone()
+        # self.depth_buffer = depth.clone() # REMOVED: Do not overwrite deque buffer
         
         # Get Camera Pose
         camera_pos_w = self.scene.sensors["camera"].data.pos_w
