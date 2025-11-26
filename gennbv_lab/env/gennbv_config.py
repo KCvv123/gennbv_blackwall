@@ -102,14 +102,19 @@ class EventCfg:
 class RewardsCfg:
     """Reward terms for the environment - NBV-specific."""
     # Main NBV reward: surface coverage increase - use direct instantiation  
-    surface_coverage = RewTerm(func=surface_coverage_reward, weight=1.0)
+    # Scale up to 500.0 so total reward (max 1.0 * 500) > path length penalty (~200)
+    surface_coverage = RewTerm(func=surface_coverage_reward, weight=500.0)
     
     # Efficiency rewards/penalties
-    path_length = RewTerm(func=path_length_penalty, weight=-0.1)
-    collision = RewTerm(func=collision_penalty, weight=-1.0)
+    # Functions return NEGATIVE values (penalties), so weights must be POSITIVE.
+    # path_length_penalty returns -(length - 30). Weight 0.1 -> -0.1 * (length-30)
+    path_length = RewTerm(func=path_length_penalty, weight=0.1)
+    # collision_penalty returns -1.0. Weight 1.0 -> -1.0
+    collision = RewTerm(func=collision_penalty, weight=1.0)
     
     # Termination penalty
-    early_termination = RewTerm(func=termination_penalty, weight=-10.0)
+    # termination_penalty returns -1.0. Weight 10.0 -> -10.0
+    early_termination = RewTerm(func=termination_penalty, weight=10.0)
 
 from gennbv_lab.env.terminations import episode_timeout
 
