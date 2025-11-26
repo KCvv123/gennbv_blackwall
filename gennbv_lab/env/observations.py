@@ -101,12 +101,12 @@ def stacked_grayscale_images(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg 
     return flat_grayscale
 
 
-def action_history(env: ManagerBasedRLEnv, history_length: int = 4) -> torch.Tensor:
+def action_history(env: ManagerBasedRLEnv, history_length: int = 100) -> torch.Tensor:
     """Action history from buffer.
     
     Args:
         env: The environment instance
-        history_length: Number of past actions to include
+        history_length: Number of past actions to include (default 100)
         
     Returns:
         Flattened action history of shape (num_envs, history_length * action_dim)
@@ -114,7 +114,8 @@ def action_history(env: ManagerBasedRLEnv, history_length: int = 4) -> torch.Ten
     if not hasattr(env, 'action_history_buffer'):
         # Fallback: return zeros
         # Assuming 6D actions
-        return torch.zeros((env.num_envs, history_length * 6), device=env.device)
+        actual_history_length = getattr(env, 'buffer_size', history_length)
+        return torch.zeros((env.num_envs, actual_history_length * 6), device=env.device)
     
     # Flatten history buffer
     # buffer shape: (num_envs, history_length, action_dim)

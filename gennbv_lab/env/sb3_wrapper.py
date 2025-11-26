@@ -16,6 +16,8 @@ class SB3VecEnvWrapper(VecEnv):
         self.env = env
         self.device = env.device
         self.num_envs = env.num_envs
+        # Expose envs list for callbacks that expect VecEnv structure
+        self.envs = [env]
         
         # Define observation space (Flattened: Action History + Voxel Grid + Grayscale History)
         # Action History: buffer_size * action_dim = 100 * 6 = 600
