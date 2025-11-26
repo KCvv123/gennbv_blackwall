@@ -20,9 +20,12 @@ def surface_coverage_reward(env: ManagerBasedRLEnv) -> torch.Tensor:
         # Fallback if env doesn't have NBV buffers
         return torch.zeros(env.num_envs, device=env.device)
     
-    # Compute current coverage ratio
-    # get_coverage_ratio returns (num_envs,)
-    if hasattr(env, 'get_coverage_ratio'):
+    # Compute current coverage count (not ratio)
+    # get_coverage_count returns (num_envs,) - number of covered voxels
+    if hasattr(env, 'get_coverage_count'):
+        current_coverage = env.get_coverage_count()
+    elif hasattr(env, 'get_coverage_ratio'):
+        # Fallback to ratio if count not available (should not happen)
         current_coverage = env.get_coverage_ratio()
     else:
         current_coverage = torch.zeros(env.num_envs, device=env.device)

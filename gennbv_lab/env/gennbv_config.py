@@ -102,8 +102,8 @@ class EventCfg:
 class RewardsCfg:
     """Reward terms for the environment - NBV-specific."""
     # Main NBV reward: surface coverage increase - use direct instantiation  
-    # Scale up to 500.0 so total reward (max 1.0 * 500) > path length penalty (~200)
-    surface_coverage = RewTerm(func=surface_coverage_reward, weight=500.0)
+    # Use Voxel Count (0-1600) instead of Ratio (0-1) for natural scaling
+    surface_coverage = RewTerm(func=surface_coverage_reward, weight=1.0)
     
     # Efficiency rewards/penalties
     # Functions return NEGATIVE values (penalties), so weights must be POSITIVE.

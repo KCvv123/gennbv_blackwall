@@ -409,3 +409,12 @@ class GenNBVEnv(ManagerBasedRLEnv):
         # result: [num_envs]
         layout_coverage = self.scanned_gt_grid[..., 3].sum(dim=(1, 2, 3)) / self.num_valid_voxel_gt
         return layout_coverage
+
+    def get_coverage_count(self) -> torch.Tensor:
+        """Compute raw coverage count for each environment.
+        
+        Returns:
+            Number of covered voxels for each environment
+        """
+        # Sum over spatial dims (1, 2, 3) of the occupancy channel (index 3)
+        return self.scanned_gt_grid[..., 3].sum(dim=(1, 2, 3))
