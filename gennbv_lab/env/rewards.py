@@ -59,17 +59,14 @@ def path_length_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:
     """
     # Simple time penalty: -1.0 per step
     # Original GenNBV: -(episode_length - 30)
-    # This means penalty starts after 30 steps? Or is it cumulative?
-    # Original code: reward_short_path = -(self.step_count - 30)
-    # This implies the penalty GROWS as the episode gets longer.
-    # Step 31: -1, Step 32: -2, etc.
+    # But user says: extra_step = clamp(episode_length - 30, 0, 2)
+    # This means the penalty is capped at 2.0 per step.
+    # If length <= 30, penalty is 0.
+    # If length == 31, penalty is -1.
+    # If length >= 32, penalty is -2.
     current_length = env.episode_length_buf.clone().float()
-    penalty = -(current_length - 30)
-    # Only penalize if length > 30 (if that's the intent, or just raw value?)
-    # Original: reward_short_path = -(self.step_count - 30)
-    # If step < 30, reward is positive?
-    # Let's assume it's a penalty for taking too long.
-    return penalty
+    extra_step = torch.clamp(current_length - 30, min=0.0, max=2.0)
+    return -extra_step
 
 
 def collision_penalty(env: ManagerBasedRLEnv) -> torch.Tensor:
