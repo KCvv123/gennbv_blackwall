@@ -52,6 +52,8 @@ from gennbv_lab.env.observations import (
     coverage_ratio_obs,
     stacked_grayscale_images,
 )
+from gennbv_lab.env.rewards import (
+    surface_coverage_reward,
     path_length_penalty,
     collision_penalty,
     termination_penalty
