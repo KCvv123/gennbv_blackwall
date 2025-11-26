@@ -370,14 +370,7 @@ class GenNBVEnv(ManagerBasedRLEnv):
             # Original logic:
             # self.scanned_gt_grid[env_idx, traj_x, traj_y, traj_z] = self.grid_gt[env_idx, traj_x, traj_y, traj_z]
             
-            if len(trajectory_pts) > 0:
-                # Clamp indices to be safe
-                traj_x = torch.clamp(trajectory_pts[:, 0], 0, 19)
-                traj_y = torch.clamp(trajectory_pts[:, 1], 0, 19)
-                traj_z = torch.clamp(trajectory_pts[:, 2], 0, 19)
-                
-                # Update scanned grid with ground truth values
-                self.scanned_gt_grid[i, traj_x, traj_y, traj_z] = self.grid_gt[i, traj_x, traj_y, traj_z]
+
     
     def get_coverage_ratio(self) -> torch.Tensor:
         """Compute coverage ratio for each environment.
