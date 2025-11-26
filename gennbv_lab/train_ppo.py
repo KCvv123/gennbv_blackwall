@@ -41,13 +41,22 @@ settings.set_bool("/rtx/post/enabled", False) # Disable post-processing
 settings.set_bool("/rtx/shadows/enabled", False) # Disable shadows
 settings.set_bool("/rtx/translucency/enabled", False) # Disable translucency
 
-# Increase descriptor pool size manually as a last resort
-# User suggestion: Increase to 500,000
-settings.set_int("/rtx/hydra/descriptorPoolSize", 500000)
-settings.set_int("/rtx/descriptorSets/maxCount", 500000)
-settings.set_int("/rtx/sceneDb/maxInstances", 500000)
-settings.set_int("/rtx/descriptorSets/poolSize", 500000)
-settings.set_int("/rtx/descriptorSets/reservedPoolSize", 500000)
+# [EXTREME CONFIG] Increase descriptor pool size manually
+# User suggestion: Increase to 2,000,000
+settings.set_int("/rtx/hydra/descriptorPoolSize", 2000000)
+settings.set_int("/rtx/descriptorSets/maxCount", 2000000)
+settings.set_int("/rtx/descriptorSets/poolSize", 2000000)
+settings.set_int("/rtx/descriptorSets/reservedPoolSize", 2000000)
+
+# [EXTREME CONFIG] Increase View/Target limits (Crucial for >64 envs)
+settings.set_int("/rtx/hydra/maxRenderTargets", 512)
+settings.set_int("/rtx/maxViews", 512)
+
+# [EXTREME CONFIG] Increase Scene DB limits
+settings.set_int("/rtx/sceneDb/maxInstances", 2000000)
+settings.set_int("/rtx/sceneDb/maxMeshes", 2000000)
+
+print("[GenNBV] EXTREME CONFIG APPLIED: Pool=2M, MaxViews=512")
 
 # Import extensions after launching app
 import isaaclab.sim as sim_utils
