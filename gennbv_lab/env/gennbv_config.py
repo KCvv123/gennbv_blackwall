@@ -150,7 +150,7 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     scene_obj_dir: str = "data_gennbv/train/obj/houses3k"
     
     # Temporal stacking settings
-    buffer_size: int = 4  # Number of frames to stack
+    buffer_size: int = 100  # Number of frames to stack (Original GenNBV)
     
     def __post_init__(self):
         """Post initialization."""

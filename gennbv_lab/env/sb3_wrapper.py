@@ -17,11 +17,12 @@ class SB3VecEnvWrapper(VecEnv):
         self.device = env.device
         self.num_envs = env.num_envs
         
-        # Define observation space (Flattened: Action History + Voxel Grid)
-        # Action History: buffer_size * action_dim = 4 * 5 = 20
+        # Define observation space (Flattened: Action History + Voxel Grid + Grayscale History)
+        # Action History: buffer_size * action_dim = 100 * 5 = 500
         # Voxel Grid: 8000
-        # Total: 8020
-        self.obs_dim = 20 + 8000
+        # Grayscale History: buffer_size * H * W = 100 * 64 * 64 = 409600
+        # Total: 500 + 8000 + 409600 = 418100
+        self.obs_dim = 500 + 8000 + 409600
         
         # SB3 expects a Box space
         observation_space = gym.spaces.Box(
@@ -101,28 +102,30 @@ class SB3VecEnvWrapper(VecEnv):
     def _flatten_obs(self, obs_dict):
         """Flatten observation dictionary to tensor.
         
-        Concatenates 'action_history_obs' and 'voxel_grid' in that order.
+        Concatenates 'action_history_obs', 'voxel_grid', 'state_rgb' in that order.
         """
         policy_obs = obs_dict["policy"]
         
         # Check if keys exist
-        if "action_history_obs" not in policy_obs or "voxel_grid" not in policy_obs:
-            # Fallback if concatenation is still enabled in config (should be disabled)
-            # If enabled, policy_obs is a tensor, and we can't extract keys.
-            # But we disabled it in config.
-            raise ValueError(f"Missing keys in observation dict. Available: {policy_obs.keys()}")
+        required_keys = ["action_history_obs", "voxel_grid", "state_rgb"]
+        for key in required_keys:
+            if key not in policy_obs:
+                raise ValueError(f"Missing key '{key}' in observation dict. Available: {policy_obs.keys()}")
             
         action_history = policy_obs["action_history_obs"]
         voxel_grid = policy_obs["voxel_grid"]
+        state_rgb = policy_obs["state_rgb"]
         
         # Flatten if not already flattened
         if action_history.ndim > 2:
             action_history = action_history.reshape(self.num_envs, -1)
         if voxel_grid.ndim > 2:
             voxel_grid = voxel_grid.reshape(self.num_envs, -1)
+        if state_rgb.ndim > 2:
+            state_rgb = state_rgb.reshape(self.num_envs, -1)
             
-        # Concatenate: [num_envs, 20 + 8000]
-        flat_obs = torch.cat([action_history, voxel_grid], dim=-1)
+        # Concatenate: [num_envs, 500 + 8000 + 409600]
+        flat_obs = torch.cat([action_history, voxel_grid, state_rgb], dim=-1)
         
         return flat_obs
     
