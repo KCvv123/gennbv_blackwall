@@ -92,10 +92,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
     def _init_nbv_buffers(self):
         """Initialize NBV-specific buffers for voxel tracking and coverage."""
         # Load actual voxel grid from file
-        grid_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-            "data_gennbv/train/voxel_grid/houses3k/20_20_20/train.pt"
-        )
+        # Path is relative to project root /workspace/GenNBV
+        project_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+        grid_path = os.path.join(project_root, self.cfg.voxel_grid_path)
         
         print(f"[GenNBVEnv] Loading voxel grid from: {grid_path}")
         grid_data = torch.load(grid_path, map_location=self.device)
