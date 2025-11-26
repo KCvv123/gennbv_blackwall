@@ -149,6 +149,7 @@ def main():
             "policy_class_name": "ActorCritic",
             "algorithm_class_name": "PPO",
             "num_steps_per_env": 24, # Horizon length
+            "empirical_normalization": True, # Normalize observations
             "max_iterations": args_cli.max_iterations,  # Total training iterations
             "save_interval": 50,
             "experiment_name": args_cli.experiment_name,
