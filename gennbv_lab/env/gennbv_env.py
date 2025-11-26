@@ -8,6 +8,7 @@ from collections import deque
 from isaaclab.envs import ManagerBasedRLEnv, ManagerBasedRLEnvCfg
 from isaaclab.managers import SceneEntityCfg, ObservationManager, RewardManager, TerminationManager, EventManager
 from isaaclab.scene import InteractiveScene
+from isaaclab.utils.math import quat_from_euler_xyz
 
 from gennbv_lab.backproject import depth_to_pointcloud
 from gennbv_lab.utils import scanned_pts_to_idx_3D, bresenham3D_pycuda, bresenham3D_warp, pose_coord_to_idx_3D, PYCUDA_AVAILABLE
@@ -103,8 +104,12 @@ class GenNBVEnv(ManagerBasedRLEnv):
         
     def _init_nbv_buffers(self):
         """Initialize NBV-specific buffers for voxel tracking and coverage."""
-        # Cache sensor range used for depth clamping
+        # Cache sensor range used for depth clamping and default spawn posture
         self.max_depth_distance = getattr(self.cfg, "max_depth_distance", 50.0)
+        init_action = getattr(self.cfg, "init_action_idx", (40.0, 40.0, 50.0, 0.0, 12.0, 0.0))
+        self.init_action_idx = torch.tensor(init_action, dtype=torch.float32, device=self.device)
+        init_pose = getattr(self.cfg, "init_pose_buf", (0.0, 0.0, 10.1, 0.0, 0.5 * np.pi, 0.0))
+        self.init_pose_offset = torch.tensor(init_pose, dtype=torch.float32, device=self.device)
 
         # Load actual voxel grid from file
         # Path is relative to project root /workspace/GenNBV
@@ -229,7 +234,16 @@ class GenNBVEnv(ManagerBasedRLEnv):
                 range_max = self.range_gt[:, 3:6]
                 center_local = 0.5 * (range_min + range_max)
                 center_world = center_local + self.scene.env_origins
-                root_pose[env_ids, :3] = center_world[env_ids]
+                pos_offset = self.init_pose_offset[:3]
+                root_pose[env_ids, :3] = center_world[env_ids] + pos_offset
+                # Orientation from init pose buffer
+                roll, pitch, yaw = self.init_pose_offset[3:]
+                num_ids = len(env_ids)
+                roll_tensor = torch.full((num_ids,), roll.item(), device=self.device)
+                pitch_tensor = torch.full((num_ids,), pitch.item(), device=self.device)
+                yaw_tensor = torch.full((num_ids,), yaw.item(), device=self.device)
+                quat = quat_from_euler_xyz(roll_tensor, pitch_tensor, yaw_tensor)
+                root_pose[env_ids, 3:7] = quat
                 drone.write_root_pose_to_sim(root_pose[:, :7], env_ids=env_ids.tolist())
     
     def _get_observations(self) -> dict:

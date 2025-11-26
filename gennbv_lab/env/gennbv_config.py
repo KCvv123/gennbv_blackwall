@@ -161,7 +161,13 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
 
     # Sensor range tuning (used to clamp invalid depth returns)
     max_depth_distance: float = 50.0
-    
+
+    # Default spawn pose/action indices replicated from original config
+    init_action_idx: tuple[float, float, float, float, float, float] = (40.0, 40.0, 50.0, 0.0, 12.0, 0.0)
+    init_pose_buf: tuple[float, float, float, float, float, float] = (
+        0.0, 0.0, 10.1, 0.0, 0.5 * math.pi, 0.0
+    )
+
     # Temporal stacking settings
     buffer_size: int = 100  # Number of frames to stack (Original GenNBV)
     
@@ -206,4 +212,3 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             track_air_time=False,
         )
         
-
