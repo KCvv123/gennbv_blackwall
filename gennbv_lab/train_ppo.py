@@ -22,6 +22,17 @@ args_cli = parser.parse_args()
 app_launcher = AppLauncher(args_cli)
 simulation_app = app_launcher.app
 
+# Apply RTX rendering optimizations for large scenes
+import carb
+settings = carb.settings.get_settings()
+# Enable bindless textures to reduce descriptor set usage
+settings.set_bool("/rtx/material/bindlessTextures", True)
+settings.set_bool("/rtx/hydra/material/bindlessTextures", True)
+# Increase maximum number of textures
+settings.set_int("/rtx/sceneDb/maxTextures", 16384)
+# Increase descriptor pool size (if applicable, though bindless is the main fix)
+# settings.set_int("/rtx/descriptorSets/poolSize", 100000)
+
 # Import extensions after launching app
 import isaaclab.sim as sim_utils
 # from isaaclab.envs import RslRlVecEnvWrapper # Removed due to ImportError
