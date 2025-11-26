@@ -177,7 +177,12 @@ def main():
     }
     
     # Create log directory
-    log_dir = os.path.join("logs", agent_cfg["runner"]["experiment_name"], agent_cfg["runner"]["run_name"])
+    # Create log directory relative to this script to ensure it's in the mounted volume
+    # Script is in /workspace/GenNBV/gennbv_lab/train_ppo.py
+    # Logs should be in /workspace/GenNBV/logs
+    script_dir = os.path.dirname(os.path.abspath(__file__)) # .../gennbv_lab
+    project_root = os.path.dirname(script_dir) # .../GenNBV
+    log_dir = os.path.join(project_root, "logs", agent_cfg["runner"]["experiment_name"], agent_cfg["runner"]["run_name"])
     print(f"[INFO] Logging to: {log_dir}")
     
     # Create runner
