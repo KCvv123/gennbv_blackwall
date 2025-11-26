@@ -287,11 +287,17 @@ class GenNBVEnv(ManagerBasedRLEnv):
     def _update_coverage(self):
         """Update coverage and probabilistic grid using raycasting."""
         camera_sensor = self.scene.sensors.get("camera", None)
-        if camera_sensor is None or camera_sensor.data.output is None:
-            print("[WARN] Camera sensor output not ready, skipping coverage update.")
+        if camera_sensor is None:
+            print("[WARN] Camera sensor not found, skipping coverage update.")
             return
-
-        camera_outputs = camera_sensor.data.output
+        try:
+            camera_outputs = camera_sensor.data.output
+        except RuntimeError as err:
+            print(f"[WARN] Camera sensor output not ready ({err}), skipping coverage update.")
+            return
+        if camera_outputs is None:
+            print("[WARN] Camera sensor output empty, skipping coverage update.")
+            return
         if "distance_to_image_plane" not in camera_outputs:
             print("[WARN] Camera distance buffer missing, skipping coverage update.")
             return
