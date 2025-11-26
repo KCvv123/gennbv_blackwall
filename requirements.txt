@@ -7,6 +7,7 @@ matplotlib
 tqdm
 h5py
 wandb
+pycuda
 tensorboard # PPO
 git+https://github.com/leggedrobotics/rsl_rl.git
 stable-baselines3>=2.0.0
