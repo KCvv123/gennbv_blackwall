@@ -155,6 +155,14 @@ class GenNBVEnv(ManagerBasedRLEnv):
             self.depth_buffer.append(
                 torch.zeros((self.num_envs, 240, 320), device=self.device)
             )
+            
+        # Buffer for grayscale images (for original GenNBV observation)
+        self.grayscale_buffer = deque(maxlen=self.buffer_size)
+        for _ in range(self.buffer_size):
+            # Initialize with zeros matching camera resolution (64x64)
+            self.grayscale_buffer.append(
+                torch.zeros((self.num_envs, 1, 64, 64), device=self.device)
+            )
         
         # Buffer for actions (for observation)
         self.action_buffer = deque(maxlen=self.buffer_size)
@@ -212,8 +220,18 @@ class GenNBVEnv(ManagerBasedRLEnv):
                 # Update depth buffer
                 self.depth_buffer.append(depth_image.clone())
                 
-                # Optionally add to observations
-                # obs["depth"] = depth_image
+            # Get RGB image and convert to grayscale
+            if camera.data.output is not None and "rgb" in camera.data.output:
+                rgb_image = camera.data.output["rgb"] # [num_envs, H, W, 4]
+                # Convert to grayscale: 0.2989 * R + 0.5870 * G + 0.1140 * B
+                # rgb_image[..., :3] is [num_envs, H, W, 3]
+                # We want [num_envs, 1, H, W]
+                rgb_permuted = rgb_image[..., :3].permute(0, 3, 1, 2).float()
+                r, g, b = rgb_permuted[:, 0:1], rgb_permuted[:, 1:2], rgb_permuted[:, 2:3]
+                grayscale = 0.2989 * r + 0.5870 * g + 0.1140 * b
+                
+                # Update grayscale buffer
+                self.grayscale_buffer.append(grayscale.clone())
         
         return obs
     

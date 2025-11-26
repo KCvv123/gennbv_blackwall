@@ -46,8 +46,12 @@ class ActionsCfg:
     # 5D velocity control: [vx, vy, vz, yaw_rate, pitch_rate]
     body_velocity: DroneVelocityActionCfg = DroneVelocityActionCfg(asset_name="drone")
 
-from gennbv_lab.env.rewards import (
-    surface_coverage_reward,
+from gennbv_lab.env.observations import (
+    voxel_grid_obs,
+    action_history,
+    coverage_ratio_obs,
+    stacked_grayscale_images,
+)
     path_length_penalty,
     collision_penalty,
     termination_penalty
@@ -76,6 +80,9 @@ class ObservationsCfg:
         voxel_grid = ObsTerm(func=voxel_grid_obs)
         action_history_obs = ObsTerm(func=action_history, params={"history_length": 4})
         coverage_ratio = ObsTerm(func=coverage_ratio_obs)
+        
+        # Original GenNBV includes grayscale images in observation
+        state_rgb = ObsTerm(func=stacked_grayscale_images, params={"stack_size": 4})
         
         def __post_init__(self):
             self.enable_corruption = False
@@ -158,8 +165,8 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
         self.scene.camera = CameraCfg(
             prim_path="{ENV_REGEX_NS}/Drone/base_link/Camera",
             update_period=0.0,
-            height=240,
-            width=320,
+            height=64,
+            width=64,
             data_types=["rgb", "distance_to_image_plane"],
             spawn=sim_utils.PinholeCameraCfg(
                 focal_length=240.0, focus_distance=400.0, horizontal_aperture=20.955, clipping_range=(0.1, 1.0e5)

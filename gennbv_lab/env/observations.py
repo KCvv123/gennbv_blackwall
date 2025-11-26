@@ -75,6 +75,32 @@ def stacked_depth_images(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg, sta
     return flat_depth
 
 
+def stacked_grayscale_images(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg = None, stack_size: int = 4) -> torch.Tensor:
+    """Stacked grayscale images from buffer.
+    
+    Args:
+        env: The environment instance
+        sensor_cfg: Configuration for the camera sensor (unused, but required by signature)
+        stack_size: Number of frames to stack
+        
+    Returns:
+        Flattened stacked grayscale images of shape (num_envs, stack_size * height * width)
+    """
+    if not hasattr(env, 'grayscale_buffer'):
+        # Fallback: return zeros
+        # Assuming 64x64 resolution as per config
+        return torch.zeros((env.num_envs, stack_size * 64 * 64), device=env.device)
+    
+    # Stack from buffer
+    # buffer elements are [num_envs, 1, H, W]
+    stacked = torch.stack(list(env.grayscale_buffer), dim=1)  # (num_envs, stack_size, 1, H, W)
+    
+    # Flatten to (num_envs, stack_size * 1 * H * W)
+    flat_grayscale = stacked.reshape(env.num_envs, -1)
+    # print(f"[DEBUG] stacked_grayscale shape: {flat_grayscale.shape}")
+    return flat_grayscale
+
+
 def action_history(env: ManagerBasedRLEnv, history_length: int = 4) -> torch.Tensor:
     """Action history from buffer.
     
