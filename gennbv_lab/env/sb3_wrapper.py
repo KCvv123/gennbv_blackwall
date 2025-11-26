@@ -32,17 +32,14 @@ class SB3VecEnvWrapper(VecEnv):
         )
         
         # Action space (5D continuous)
+        # GenNBVEnv now explicitly defines the action space with finite bounds.
+        # We just need to ensure it's compatible with SB3 (gym vs gymnasium).
+        # Since SB3 2.0+ uses gymnasium, we can pass it directly or wrap it.
         action_space = env.action_space
-            # SB3 requires finite bounds.
-            # We explicitly set the bounds to match the "Dense Discrete" index ranges from the original GenNBV paper.
-            # Indices: [x, y, z, yaw, pitch, roll]
-            # Ranges: x:0-80, y:0-80, z:0-50, yaw:0-0, pitch:0-12, roll:0-12
-            low = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32)
-            high = np.array([80.0, 80.0, 50.0, 0.0, 12.0, 12.0], dtype=np.float32)
-            
-            action_space = gym.spaces.Box(
-                low=low,
-                high=high,
+        if hasattr(action_space, 'shape'):
+             action_space = gym.spaces.Box(
+                low=action_space.low,
+                high=action_space.high,
                 shape=action_space.shape,
                 dtype=np.float32
             )
