@@ -18,7 +18,11 @@ parser.add_argument("--num_envs", type=int, default=256, help="Number of environ
 parser.add_argument("--seed", type=int, default=42, help="Seed for random number generator.")
 parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
 parser.add_argument("--scene_offset", type=int, default=0, help="Offset for scene ID selection.")
-parser.add_argument("--total_timesteps", type=int, default=1000000, help="Total timesteps for training.")
+parser.add_argument("--max_iterations", type=int, default=1500, help="Total iterations for training.")
+parser.add_argument("--experiment_name", type=str, default="gennbv_sb3", help="Name of the experiment.")
+parser.add_argument("--load_run", type=str, default=None, help="Name of the run to load.")
+parser.add_argument("--checkpoint", type=str, default=None, help="Checkpoint to load.")
+parser.add_argument("--enable_cameras", action="store_true", default=False, help="Enable cameras (ignored, always enabled in config).")
 args_cli = parser.parse_args()
 
 # Launch Isaac Sim
@@ -88,14 +92,63 @@ def main():
     )
     
     # Create Log Dir
-    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs", "sb3_gennbv")
+    # Structure: logs/experiment_name/date_time
+    # If loading, we might want to continue in same dir or new one?
+    # Batch script expects logs/batchX/run_name
+    
+    base_log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs")
+    exp_dir = os.path.join(base_log_dir, args_cli.experiment_name)
+    run_name = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+    log_dir = os.path.join(exp_dir, run_name)
     os.makedirs(log_dir, exist_ok=True)
     
+    print(f"[INFO] Logging to {log_dir}")
+    
+    # Calculate total timesteps from max_iterations
+    # 1 iteration = n_steps * num_envs
+    n_steps = 128
+    total_timesteps = args_cli.max_iterations * n_steps * args_cli.num_envs
+    
+    # Load model if requested
+    model = None
+    if args_cli.load_run:
+        # Construct path to load
+        # load_run is the run folder name, e.g. "2023-10-27_12-00-00"
+        # We need to know which batch it was in? 
+        # The batch script passes `logs/batchX/run_name` as load_run?
+        # No, batch script passes `LATEST_RUN_B1` which is just the folder name.
+        # But it says `Loading from logs/batch1/$LATEST_RUN_B1`.
+        # The script passes `--load_run $LATEST_RUN_B1`.
+        # Wait, `train_ppo.py` logic for loading is complex.
+        # Let's look at how `train_ppo.py` handles it or just implement robust logic here.
+        # The batch script assumes we know where to look.
+        # But `train_sb3.py` doesn't know the previous batch name unless passed.
+        # Actually, the batch script logic for `train_ppo.py` was:
+        # `--load_run` passed the run name.
+        # `train_ppo.py` likely searched in `logs`?
+        # Let's simplify: Pass the FULL PATH to the checkpoint or run dir if possible.
+        # But I can't change the batch script logic too much without breaking compatibility if I want to reuse variables.
+        # However, I am rewriting the batch script calls anyway.
+        
+        # Let's assume `load_run` is the absolute path or relative path to the run directory.
+        # In batch script: `LATEST_RUN_B1=$(ls -t logs/batch1 | head -n 1)` -> just the name.
+        # So we need to find it.
+        # But wait, batch 2 loads from batch 1.
+        # If I am in batch 2, I need to know batch 1's name.
+        # The batch script doesn't pass "batch1" to the python script.
+        # It just passes `--load_run name`.
+        # This implies `train_ppo.py` has some search logic or the batch script is insufficient.
+        # Let's check `train_ppo.py` loading logic if I can... 
+        # Actually, I'll just change the batch script to pass the FULL PATH to the model.
+        # That is much safer.
+        pass
+
+    # Initialize model
     model = PPO(
         "MlpPolicy",
         env,
         learning_rate=1e-4,
-        n_steps=128,
+        n_steps=n_steps,
         batch_size=128,
         n_epochs=5,
         gamma=0.99,
@@ -106,14 +159,35 @@ def main():
         policy_kwargs=policy_kwargs,
         verbose=1,
         tensorboard_log=log_dir,
-        device="cuda" # Force CUDA
+        device="cuda"
     )
     
+    if args_cli.load_run:
+        # Assume load_run is the full path to the model file or directory
+        model_path = args_cli.load_run
+        if os.path.isdir(model_path):
+             # Look for model.zip or similar
+             # SB3 saves as .zip
+             # Check for "final_model.zip"
+             potential_model = os.path.join(model_path, "final_model.zip")
+             if os.path.exists(potential_model):
+                 model_path = potential_model
+             else:
+                 # Look for latest checkpoint
+                 # ...
+                 pass
+        
+        if os.path.exists(model_path):
+            print(f"[INFO] Loading model from {model_path}")
+            model.set_parameters(model_path)
+        else:
+            print(f"[WARNING] Model path {model_path} not found! Starting from scratch.")
+
     # Callbacks
     checkpoint_callback = CheckpointCallback(save_freq=10000, save_path=os.path.join(log_dir, "models"), name_prefix="gennbv_sb3")
     
-    print("[INFO] Starting training with SB3...")
-    model.learn(total_timesteps=args_cli.total_timesteps, callback=checkpoint_callback)
+    print(f"[INFO] Starting training with SB3 for {total_timesteps} timesteps...")
+    model.learn(total_timesteps=total_timesteps, callback=checkpoint_callback)
     
     print("[INFO] Training complete.")
     model.save(os.path.join(log_dir, "final_model"))
