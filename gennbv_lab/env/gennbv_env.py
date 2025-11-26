@@ -220,6 +220,17 @@ class GenNBVEnv(ManagerBasedRLEnv):
             self.scanned_gt_grid[env_ids] = 0
             self.prob_grid[env_ids] = 0
             self.occ_grids_tri_cls[env_ids] = 0
+
+            # Reposition drone near scene center to ensure camera views geometry
+            if "drone" in self.scene.articulations:
+                drone = self.scene.articulations["drone"]
+                root_pose = drone.data.default_root_state[:, :7].clone()
+                range_min = self.range_gt[:, 0:3]
+                range_max = self.range_gt[:, 3:6]
+                center_local = 0.5 * (range_min + range_max)
+                center_world = center_local + self.scene.env_origins
+                root_pose[env_ids, :3] = center_world[env_ids]
+                drone.write_root_pose_to_sim(root_pose[:, :7], env_ids=env_ids.tolist())
     
     def _get_observations(self) -> dict:
         """Compute observations including camera data.
