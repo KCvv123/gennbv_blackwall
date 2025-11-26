@@ -167,7 +167,7 @@ class GenNBVEnv(ManagerBasedRLEnv):
         self.action_history_buffer = deque(maxlen=self.cfg.buffer_size)
         for _ in range(self.cfg.buffer_size):
             self.action_history_buffer.append(
-                torch.zeros((self.num_envs, 5), device=self.device)  # 5D actions
+                torch.zeros((self.num_envs, 6), device=self.device)  # 6D actions
             )
         
         # Coverage tracking buffer (for reward computation)

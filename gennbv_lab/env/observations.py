@@ -113,8 +113,8 @@ def action_history(env: ManagerBasedRLEnv, history_length: int = 4) -> torch.Ten
     """
     if not hasattr(env, 'action_history_buffer'):
         # Fallback: return zeros
-        # Assuming 5D actions
-        return torch.zeros((env.num_envs, history_length * 5), device=env.device)
+        # Assuming 6D actions
+        return torch.zeros((env.num_envs, history_length * 6), device=env.device)
     
     # Flatten history buffer
     # buffer shape: (num_envs, history_length, action_dim)
