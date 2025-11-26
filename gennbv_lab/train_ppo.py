@@ -66,7 +66,7 @@ class RslRlVecEnvWrapper:
             # Fallback or direct access
             self.num_obs = env.observation_space["policy"].shape[0]
             
-        self.num_actions = env.action_manager.action_dim
+        self.num_actions = env.action_manager.total_action_dim
         
         # rsl_rl expects these properties
         self.observation_space = env.observation_space["policy"]
