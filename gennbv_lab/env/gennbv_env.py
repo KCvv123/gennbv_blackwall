@@ -286,8 +286,21 @@ class GenNBVEnv(ManagerBasedRLEnv):
     
     def _update_coverage(self):
         """Update coverage and probabilistic grid using raycasting."""
-        # Fetch depth from camera
-        depth = self.scene.sensors["camera"].data.output["distance_to_image_plane"]
+        camera_sensor = self.scene.sensors.get("camera", None)
+        if camera_sensor is None or camera_sensor.data.output is None:
+            print("[WARN] Camera sensor output not ready, skipping coverage update.")
+            return
+
+        camera_outputs = camera_sensor.data.output
+        if "distance_to_image_plane" not in camera_outputs:
+            print("[WARN] Camera distance buffer missing, skipping coverage update.")
+            return
+
+        depth = camera_outputs["distance_to_image_plane"]
+        if depth.numel() == 0:
+            print("[WARN] Camera depth buffer empty, skipping coverage update.")
+            return
+
         depth = depth.squeeze(-1) # [num_envs, H, W]
         # self.depth_buffer = depth.clone() # REMOVED: Do not overwrite deque buffer
         
