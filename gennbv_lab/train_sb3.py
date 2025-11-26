@@ -186,8 +186,14 @@ def main():
     # Callbacks
     checkpoint_callback = CheckpointCallback(save_freq=10000, save_path=os.path.join(log_dir, "models"), name_prefix="gennbv_sb3")
     
+    from gennbv_lab.logging_callback import ReconstructionCallBack
+    recon_callback = ReconstructionCallBack(verbose=1, save_path=os.path.join(log_dir, "reconstructions"), log_freq=1000)
+    
+    # Create reconstruction dir
+    os.makedirs(os.path.join(log_dir, "reconstructions"), exist_ok=True)
+    
     print(f"[INFO] Starting training with SB3 for {total_timesteps} timesteps...")
-    model.learn(total_timesteps=total_timesteps, callback=checkpoint_callback)
+    model.learn(total_timesteps=total_timesteps, callback=[checkpoint_callback, recon_callback])
     
     print("[INFO] Training complete.")
     model.save(os.path.join(log_dir, "final_model"))

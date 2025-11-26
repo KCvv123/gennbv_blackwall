@@ -28,7 +28,10 @@ def surface_coverage_reward(env: ManagerBasedRLEnv) -> torch.Tensor:
         # Fallback: convert count to ratio if needed, but ratio is preferred for 1000x scale
         # Assuming max voxels is known or stored
         # For now, just use count if ratio not available, but this might break scaling
-        current_coverage = env.get_coverage_count() / env.num_valid_voxel_gt
+        if hasattr(env, 'num_valid_voxel_gt'):
+             current_coverage = env.get_coverage_count() / env.num_valid_voxel_gt
+        else:
+             current_coverage = env.get_coverage_count() # Dangerous fallback
     else:
         current_coverage = torch.zeros(env.num_envs, device=env.device)
     

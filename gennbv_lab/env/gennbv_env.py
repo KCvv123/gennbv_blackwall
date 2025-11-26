@@ -331,7 +331,13 @@ class GenNBVEnv(ManagerBasedRLEnv):
             
             # Raycast (Free Space)
             # bresenham3D_pycuda returns points along the ray
-            ray_cast_paths = bresenham3D_pycuda(pts_source=source, pts_target=targets, map_size=20)
+            if PYCUDA_AVAILABLE:
+                ray_cast_paths = bresenham3D_pycuda(pts_source=source, pts_target=targets, map_size=20)
+            else:
+                # Fallback to Warp implementation
+                # Note: bresenham3D_warp must be imported/available in utils
+                from gennbv_lab.utils import bresenham3D_warp
+                ray_cast_paths = bresenham3D_warp(pts_source=source, pts_target=targets, map_size=20)
             
             # Update Log-Odds
             # Free space: -0.05

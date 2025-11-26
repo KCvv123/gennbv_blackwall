@@ -79,13 +79,13 @@ class ObservationsCfg:
         drone_ang_vel = ObsTerm(func=mdp.root_ang_vel_w, params={"asset_cfg": SceneEntityCfg("drone")})
         
         # NBV-specific observations - use direct instantiation
-        # stacked_depth = ObsTerm(func=stacked_depth_images, params={"sensor_cfg": SceneEntityCfg("camera"), "stack_size": 4})
+        # stacked_depth = ObsTerm(func=stacked_depth_images, params={"sensor_cfg": SceneEntityCfg("camera"), "stack_size": 100})
         voxel_grid = ObsTerm(func=voxel_grid_obs)
-        action_history_obs = ObsTerm(func=action_history, params={"history_length": 4})
+        action_history_obs = ObsTerm(func=action_history, params={"history_length": 100})
         coverage_ratio = ObsTerm(func=coverage_ratio_obs)
         
         # Original GenNBV includes grayscale images in observation
-        state_rgb = ObsTerm(func=stacked_grayscale_images, params={"stack_size": 4})
+        state_rgb = ObsTerm(func=stacked_grayscale_images, params={"stack_size": 100})
         
         def __post_init__(self):
             self.enable_corruption = False
