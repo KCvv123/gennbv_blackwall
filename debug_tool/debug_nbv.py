@@ -24,14 +24,15 @@ def main():
     # Launch Isaac Sim with headless renderer for server environments
     app_launcher = AppLauncher(args_cli)
     simulation_app = app_launcher.app
-    settings = app_launcher.settings
+    import carb
+    settings = carb.settings.get_settings()
     settings.set_bool("/app/window/drawMouse", False)
-    settings.set("/rtx/raytracing/enabled", False)
-    settings.set("/rtx/post/enabled", False)
-    settings.set("/rtx/indirectDiffuse/enabled", False)
-    settings.set("/rtx/reflections/enabled", False)
-    settings.set("/rtx/instancedLights/enabled", False)
-    settings.set("/rtx/translucency/enabled", False)
+    settings.set_bool("/rtx/raytracing/enabled", False)
+    settings.set_bool("/rtx/post/enabled", False)
+    settings.set_bool("/rtx/indirectDiffuse/enabled", False)
+    settings.set_bool("/rtx/reflections/enabled", False)
+    settings.set_bool("/rtx/instancedLights/enabled", False)
+    settings.set_bool("/rtx/translucency/enabled", False)
 
     # Clear stage to avoid duplicate prims from previous runs
     import omni.usd
