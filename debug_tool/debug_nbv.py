@@ -76,7 +76,7 @@ def main():
     actions[:, 0] = 40.0 # Middle X
     actions[:, 1] = 40.0 # Middle Y
     actions[:, 2] = 50.0 # High Z
-    actions[:, 4] = 12.0  # Pitch index matching default (downward view)
+    actions[:, 4] = 6.0  # Neutral pitch for horizontal view
         
     # Step loop
     print("[INFO] Stepping environment...")

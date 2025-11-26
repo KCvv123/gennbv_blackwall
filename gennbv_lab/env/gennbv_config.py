@@ -163,9 +163,9 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     max_depth_distance: float = 50.0
 
     # Default spawn pose/action indices replicated from original config
-    init_action_idx: tuple[float, float, float, float, float, float] = (40.0, 40.0, 50.0, 0.0, 12.0, 0.0)
+    init_action_idx: tuple[float, float, float, float, float, float] = (40.0, 40.0, 50.0, 0.0, 6.0, 0.0)
     init_pose_buf: tuple[float, float, float, float, float, float] = (
-        0.0, 0.0, 10.1, 0.0, 0.5 * math.pi, 0.0
+        0.0, 0.0, 10.1, 0.0, 0.0, 0.0
     )
 
     # Temporal stacking settings
