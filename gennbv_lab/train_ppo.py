@@ -201,8 +201,10 @@ def main():
     env.close()
     
     # Force exit to avoid Omniverse shutdown hang
-    import sys
-    sys.exit(0)
+    # sys.exit() can be caught or trigger cleanup handlers that hang.
+    # os._exit() kills the process immediately.
+    import os
+    os._exit(0)
 
 if __name__ == "__main__":
     main()
