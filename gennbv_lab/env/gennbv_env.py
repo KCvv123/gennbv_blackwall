@@ -198,7 +198,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
         Args:
             env_ids: Environment indices to reset
         """
+        print(f"[DEBUG] _reset_idx called for {len(env_ids) if env_ids is not None else 'all'} envs")
         super()._reset_idx(env_ids)
+        print(f"[DEBUG] super()._reset_idx completed")
         
         if env_ids is None:
             env_ids = torch.arange(self.num_envs, device=self.device)
@@ -223,7 +225,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
             Dictionary of observations
         """
         # Get standard observations from parent
+        # print(f"[DEBUG] _get_observations called")
         obs = super()._get_observations()
+        # print(f"[DEBUG] super()._get_observations completed")
         
         # Add camera observations if available
         if hasattr(self.scene, 'camera'):
