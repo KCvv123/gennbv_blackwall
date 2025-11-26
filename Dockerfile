@@ -8,15 +8,6 @@ WORKDIR /workspace/GenNBV
 # Copy project files
 COPY . /workspace/GenNBV
 
-# Set CUDA environment variables
-ENV CUDA_HOME="/usr/local/cuda-13.0"
-ENV PATH="/usr/local/cuda-13.0/bin:${PATH}"
-
-# Fix PyCUDA build: Symlink cuda.h to standard include path
-# This bypasses issues with CFLAGS propagation in pip
-USER root
-RUN ln -sf /usr/local/cuda-13.0/targets/x86_64-linux/include/cuda.h /usr/include/cuda.h
-
 # Install dependencies
 RUN ${ISAACLAB_PATH}/_isaac_sim/python.sh -m pip install -r requirements.txt
 
