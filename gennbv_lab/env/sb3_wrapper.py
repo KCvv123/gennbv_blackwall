@@ -33,10 +33,12 @@ class SB3VecEnvWrapper(VecEnv):
         
         # Action space (5D continuous)
         action_space = env.action_space
-        if hasattr(action_space, 'shape'):
-            # SB3 requires finite bounds. If env bounds are inf, we clamp them to a large range.
-            low = np.where(np.isinf(action_space.low), -1000.0, action_space.low)
-            high = np.where(np.isinf(action_space.high), 1000.0, action_space.high)
+            # SB3 requires finite bounds.
+            # We explicitly set the bounds to match the "Dense Discrete" index ranges from the original GenNBV paper.
+            # Indices: [x, y, z, yaw, pitch, roll]
+            # Ranges: x:0-80, y:0-80, z:0-50, yaw:0-0, pitch:0-12, roll:0-12
+            low = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32)
+            high = np.array([80.0, 80.0, 50.0, 0.0, 12.0, 12.0], dtype=np.float32)
             
             action_space = gym.spaces.Box(
                 low=low,
