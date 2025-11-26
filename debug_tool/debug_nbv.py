@@ -21,7 +21,8 @@ def main():
     simulation_app = app_launcher.app
 
     # Clear stage to avoid duplicate prims from previous runs
-    stage = simulation_app.get_stage()
+    import omni.usd
+    stage = omni.usd.get_context().get_stage()
     stage.Clear()
 
     # Import env after launching app
