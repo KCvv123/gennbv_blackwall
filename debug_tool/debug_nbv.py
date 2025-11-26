@@ -23,7 +23,7 @@ def main():
     # Clear stage to avoid duplicate prims from previous runs
     import omni.usd
     stage = omni.usd.get_context().get_stage()
-    stage.Clear()
+    stage.RemoveAllPrimChildren(stage.GetPrimAtPath("/"))
 
     # Import env after launching app
     from gennbv_lab.env.gennbv_config import GenNBVEnvCfg
