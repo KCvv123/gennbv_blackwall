@@ -7,7 +7,7 @@ matplotlib
 tqdm
 h5py
 wandb
-tensorboard# PPO
+tensorboard # PPO
 git+https://github.com/leggedrobotics/rsl_rl.git
 stable-baselines3==1.8.0
 shimmy>=0.2.1
