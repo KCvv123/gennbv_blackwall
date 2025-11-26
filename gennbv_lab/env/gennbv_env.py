@@ -64,7 +64,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         
         # Iterate through all environments and spawn the corresponding house
         for i in range(self.num_envs):
-            scene_id = i % num_scenes
+            # Apply offset for batch training
+            scene_id = (i + self.cfg.scene_offset) % num_scenes
             urdf_path = urdf_files[scene_id]
             
             # Define prim path for this environment's house

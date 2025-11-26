@@ -16,6 +16,7 @@ parser.add_argument("--num_envs", type=int, default=4096, help="Number of enviro
 parser.add_argument("--seed", type=int, default=42, help="Seed for random number generator.")
 parser.add_argument("--headless", action="store_true", default=False, help="Force display off at all times.")
 parser.add_argument("--enable_cameras", action="store_true", default=False, help="Enable cameras (slower).")
+parser.add_argument("--scene_offset", type=int, default=0, help="Offset for scene ID selection (for batch training).")
 args_cli = parser.parse_args()
 
 # Launch Isaac Sim
@@ -121,6 +122,7 @@ def main():
     # Configure environment
     env_cfg = GenNBVEnvCfg()
     env_cfg.scene.num_envs = args_cli.num_envs
+    env_cfg.scene_offset = args_cli.scene_offset # Apply scene offset
     
     # Enable cameras if requested (override config)
     if args_cli.enable_cameras:

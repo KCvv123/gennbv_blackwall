@@ -138,6 +138,9 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     # NBV-specific data paths
     voxel_grid_path: str = "data_gennbv/train/gt/train_houses3k_grid_gt.pt"
     scene_urdf_dir: str = "data_gennbv/train/urdf"
+    
+    # Batch training settings
+    scene_offset: int = 0 # Offset for scene ID selection (for batch training)
     scene_obj_dir: str = "data_gennbv/train/obj/houses3k"
     
     # Temporal stacking settings
