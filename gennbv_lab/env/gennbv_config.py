@@ -88,7 +88,8 @@ class ObservationsCfg:
         
         def __post_init__(self):
             self.enable_corruption = False
-            self.concatenate_terms = True
+            self.enable_corruption = False
+            self.concatenate_terms = False # Disable concatenation to allow custom ordering in wrapper
     
     # Add policy group
     policy: PolicyCfg = PolicyCfg()
