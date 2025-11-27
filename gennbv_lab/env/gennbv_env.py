@@ -121,11 +121,6 @@ class GenNBVEnv(ManagerBasedRLEnv):
                 quat = tf.ExtractRotationQuat()
                 print(f"[DEBUG] House env0 pose: pos=({pos[0]:.3f},{pos[1]:.3f},{pos[2]:.3f}) "
                       f"quat=({quat.real:.3f},{quat.imaginary[0]:.3f},{quat.imaginary[1]:.3f},{quat.imaginary[2]:.3f})")
-                # If far from origin, apply a translate op to recenter
-                if abs(pos[0]) > 0.5 or abs(pos[1]) > 0.5:
-                    translate_op = xform.AddTranslateOp()
-                    translate_op.Set((0.0, 0.0, pos[2]))
-                    print(f"[INFO] Recentred House env0 to (0,0,{pos[2]:.3f})")
         except Exception as e:
             print(f"[WARN] Failed to read/recenter house pose: {e}")
         # Debug: read house transform for env0
@@ -448,8 +443,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         points_w_flat = points_w.reshape(self.num_envs, -1, 3)
         
         # 2. Map to Voxel Indices (Target Points)
-        # Transform to Local Frame (relative to env origin)
-        points_l = points_w_flat
+        # Transform to Local Frame (relative to env origin) -- important for multi-env alignment
+        points_l = points_w_flat - self.scene.env_origins.unsqueeze(1)
         
         # Convert to list of tensors for utils
         # utils.scanned_pts_to_idx_3D expects list of [N, 3] tensors

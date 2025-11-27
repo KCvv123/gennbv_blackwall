@@ -164,7 +164,7 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     # Whether to force the camera to look at the voxel center on reset (helps get signal early)
     use_reset_lookat: bool = True
     # Automatically disable the reset-lookat after this many env steps (0 = never disable)
-    lookat_disable_step: int = 5000
+    lookat_disable_step: int = 1000
 
     # Default spawn pose/action indices replicated from original config
     # Drone initial indices/pose (inside voxel grid, looking downward)
@@ -206,8 +206,8 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             spawn=sim_utils.PinholeCameraCfg(
                 focal_length=32.0,
                 focus_distance=400.0,
-                horizontal_aperture=32.0,
-                clipping_range=(0.1, 20.0),
+                horizontal_aperture=45.0,  # ~70 deg HFOV; widened to reduce missed geometry while keeping far=20
+                clipping_range=(0.1, 20.0),  # keep short far to avoid Hydra saturation
             ),
             # Mount camera facing downward like the original GenNBV setup
             offset=CameraCfg.OffsetCfg(
