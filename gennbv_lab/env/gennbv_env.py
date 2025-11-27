@@ -8,7 +8,7 @@ from collections import deque
 from isaaclab.envs import ManagerBasedRLEnv, ManagerBasedRLEnvCfg
 from isaaclab.managers import SceneEntityCfg, ObservationManager, RewardManager, TerminationManager, EventManager
 from isaaclab.scene import InteractiveScene
-from isaaclab.utils.math import quat_from_euler_xyz
+from isaaclab.utils.math import quat_from_euler_xyz, quat_mul, quat_apply
 
 from gennbv_lab.backproject import depth_to_pointcloud
 from gennbv_lab.utils import scanned_pts_to_idx_3D, bresenham3D_pycuda, bresenham3D_warp, pose_coord_to_idx_3D, PYCUDA_AVAILABLE
@@ -35,6 +35,13 @@ class GenNBVEnv(ManagerBasedRLEnv):
         """
         # Initialize parent
         super().__init__(cfg, render_mode, **kwargs)
+        # For single-env debugging, anchor env origins at zero to align voxel grid and spawned assets.
+        if self.num_envs == 1:
+            self.scene.env_origins[:] = 0.0
+        # Track whether to apply reset look-at and a global step counter for scheduled disable
+        self.use_reset_lookat = bool(getattr(cfg, "use_reset_lookat", True))
+        self.lookat_disable_step = int(getattr(cfg, "lookat_disable_step", 0))
+        self.global_step_count = 0
         
         # Override action space with explicit bounds for DroneTeleportAction
         # This matches the "Dense Discrete" index ranges from the original GenNBV paper.
@@ -58,7 +65,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
         """Spawn different house assets for each environment based on scene ID."""
         import isaaclab.sim as sim_utils
         from gennbv_lab.utils import get_all_urdf_paths
-        
+        from pxr import UsdGeom
+        import omni.usd
+
         # Get all URDF paths
         urdf_dir = self.cfg.scene_urdf_dir
         # Resolve absolute path if needed
@@ -97,15 +106,46 @@ class GenNBVEnv(ManagerBasedRLEnv):
             # We use the env_origins from the scene to place it correctly
             # Actually, since we are spawning UNDER /World/envs/env_{i}, 
             spawn_cfg.func(prim_path, spawn_cfg)
-            
+
         print(f"[GenNBVEnv] Successfully spawned {self.num_envs} houses.")
         # Store scene names for logging
         self.scene_names = [os.path.basename(f) for f in urdf_files]
+        # Debug: read house transform for env0 and recenter if needed
+        try:
+            stage = omni.usd.get_context().get_stage()
+            prim = stage.GetPrimAtPath("/World/envs/env_0/House")
+            if prim.IsValid():
+                xform = UsdGeom.Xformable(prim)
+                tf = xform.ComputeLocalToWorldTransform(0)
+                pos = tf.ExtractTranslation()
+                quat = tf.ExtractRotationQuat()
+                print(f"[DEBUG] House env0 pose: pos=({pos[0]:.3f},{pos[1]:.3f},{pos[2]:.3f}) "
+                      f"quat=({quat.real:.3f},{quat.imaginary[0]:.3f},{quat.imaginary[1]:.3f},{quat.imaginary[2]:.3f})")
+                # If far from origin, apply a translate op to recenter
+                if abs(pos[0]) > 0.5 or abs(pos[1]) > 0.5:
+                    translate_op = xform.AddTranslateOp()
+                    translate_op.Set((0.0, 0.0, pos[2]))
+                    print(f"[INFO] Recentred House env0 to (0,0,{pos[2]:.3f})")
+        except Exception as e:
+            print(f"[WARN] Failed to read/recenter house pose: {e}")
+        # Debug: read house transform for env0
+        try:
+            stage: Usd.Stage = UsdGeom.GetStage()
+            prim = stage.GetPrimAtPath("/World/envs/env_0/House")
+            if prim.IsValid():
+                xform = UsdGeom.Xformable(prim)
+                tf = xform.ComputeLocalToWorldTransform(Usd.TimeCode.Default()).GetOrthonormalized()
+                pos = tf.ExtractTranslation()
+                quat = tf.ExtractRotationQuat()
+                print(f"[DEBUG] House env0 pose: pos={pos} quat={(quat.real, quat.imaginary[0], quat.imaginary[1], quat.imaginary[2])}")
+        except Exception as e:
+            print(f"[WARN] Failed to read house pose: {e}")
         
     def _init_nbv_buffers(self):
         """Initialize NBV-specific buffers for voxel tracking and coverage."""
+        print("[DEBUG] _init_nbv_buffers start")
         # Cache sensor range used for depth clamping and default spawn posture
-        self.max_depth_distance = getattr(self.cfg, "max_depth_distance", 50.0)
+        self.max_depth_distance = getattr(self.cfg, "max_depth_distance", 20.0)
         init_action = getattr(self.cfg, "init_action_idx", (40.0, 40.0, 50.0, 0.0, 12.0, 0.0))
         self.init_action_idx = torch.tensor(init_action, dtype=torch.float32, device=self.device)
         init_pose = getattr(self.cfg, "init_pose_buf", (0.0, 0.0, 10.1, 0.0, 0.5 * np.pi, 0.0))
@@ -145,13 +185,16 @@ class GenNBVEnv(ManagerBasedRLEnv):
             grid_data[:, 1, 0, 0, 0:1] - grid_data[:, 0, 0, 0, 0:1],  # X
             grid_data[:, 0, 1, 0, 1:2] - grid_data[:, 0, 0, 0, 1:2],  # Y
             grid_data[:, 0, 0, 1, 2:3] - grid_data[:, 0, 0, 0, 2:3],  # Z
-        ], dim=-1).to(self.device)  # [num_scenes, 3]
+        ], dim=-1).abs().to(self.device)  # [num_scenes, 3], ensure positive spacing
         self.voxel_size_gt = voxel_size_all[self.scene_ids] # [num_envs, 3]
         
         # Grid spatial range (for coordinate conversion)
         range_min = grid_data[:, 0, 0, 0, :3].to(self.device)
         range_max = grid_data[:, -1, -1, -1, :3].to(self.device)
-        range_gt_all = torch.cat([range_min, range_max], dim=-1) # [num_scenes, 6]
+        # Some datasets store the axes in descending order, so enforce proper min/max ordering.
+        xyz_min = torch.minimum(range_min, range_max)
+        xyz_max = torch.maximum(range_min, range_max)
+        range_gt_all = torch.cat([xyz_min, xyz_max], dim=-1) # [num_scenes, 6] as (min, max)
         self.range_gt = range_gt_all[self.scene_ids] # [num_envs, 6]
         
         print(f"[GenNBVEnv] Voxel size: {self.voxel_size_gt[0]}")
@@ -227,24 +270,57 @@ class GenNBVEnv(ManagerBasedRLEnv):
             self.occ_grids_tri_cls[env_ids] = 0
 
             # Reposition drone near scene center to ensure camera views geometry
+            drone = None
             if "drone" in self.scene.articulations:
                 drone = self.scene.articulations["drone"]
-                root_pose = drone.data.default_root_state[:, :7].clone()
+            elif hasattr(self.scene, "rigid_objects") and "drone" in self.scene.rigid_objects:
+                drone = self.scene.rigid_objects["drone"]
+            elif "drone" in self.scene:
+                drone = self.scene["drone"]
+
+            if drone is not None:
+                env_ids_t = env_ids if isinstance(env_ids, torch.Tensor) else torch.tensor(env_ids, device=self.device)
+                print(f"[DEBUG] Resetting drone pose for env_ids={env_ids_t.tolist()}, env_origin0={self.scene.env_origins[0].tolist()}")
                 range_min = self.range_gt[:, 0:3]
                 range_max = self.range_gt[:, 3:6]
                 center_local = 0.5 * (range_min + range_max)
                 center_world = center_local + self.scene.env_origins
-                pos_offset = self.init_pose_offset[:3]
-                root_pose[env_ids, :3] = center_world[env_ids] + pos_offset
+                pos_offset = torch.tensor([0.0, 0.0, 0.5], device=self.device)  # closer to voxel center
+                if env_ids_t.numel() > 0 and env_ids_t[0] == 0:
+                    print(f"[DEBUG] center_world env0={center_world[0].tolist()}, env_origin0={self.scene.env_origins[0].tolist()}, pos_offset={pos_offset.tolist()}")
+                # Start from current sim root_state to ensure correct schema
+                root_pose = drone.data.root_state_w.clone()
+                root_pose[:, :3] = center_world + pos_offset
                 # Orientation from init pose buffer
                 roll, pitch, yaw = self.init_pose_offset[3:]
-                num_ids = len(env_ids)
-                roll_tensor = torch.full((num_ids,), roll.item(), device=self.device)
-                pitch_tensor = torch.full((num_ids,), pitch.item(), device=self.device)
-                yaw_tensor = torch.full((num_ids,), yaw.item(), device=self.device)
+                roll_tensor = torch.full((self.num_envs,), roll.item(), device=self.device)
+                pitch_tensor = torch.full((self.num_envs,), pitch.item(), device=self.device)
+                yaw_tensor = torch.full((self.num_envs,), yaw.item(), device=self.device)
                 quat = quat_from_euler_xyz(roll_tensor, pitch_tensor, yaw_tensor)
-                root_pose[env_ids, 3:7] = quat
-                drone.write_root_pose_to_sim(root_pose[:, :7], env_ids=env_ids.tolist())
+                root_pose[:, 3:7] = quat
+                drone.write_root_pose_to_sim(root_pose[:, :7], env_ids=env_ids_t)
+                # force sim update and log pose
+                self.sim.forward()
+                current_pose = drone.data.root_state_w[:, :7]
+                print(f"[DEBUG] Drone pose after write (env0): {current_pose[0].tolist()}")
+
+                # Force camera world pose to follow drone + offset
+                camera = self.scene.sensors.get("camera", None)
+                if camera is not None:
+                    cam_offset_pos = torch.tensor([0.0, 0.0, 0.2], device=self.device).unsqueeze(0).expand(self.num_envs, -1)
+                    cam_pos_w = drone.data.root_pos_w + cam_offset_pos  # keep offset in world z
+                    if self.use_reset_lookat:
+                        # Aim at voxel center on reset to ensure initial visibility
+                        center_world = center_local + self.scene.env_origins
+                        camera.set_world_poses_from_view(eyes=cam_pos_w, targets=center_world)
+                        print(f"[DEBUG] camera follow drone pos={cam_pos_w[0].tolist()} center={center_world[0].tolist()}")
+                    else:
+                        # Keep camera looking straight down (no forced target); helps avoid sudden re-aim
+                        down_dir = torch.tensor([0.0, 0.0, -1.0], device=self.device).unsqueeze(0).expand(self.num_envs, -1)
+                        camera.set_world_poses_from_view(eyes=cam_pos_w, targets=cam_pos_w + down_dir)
+                        print(f"[DEBUG] camera follow drone pos={cam_pos_w[0].tolist()} without look-at assist")
+            else:
+                print("[WARN] Drone asset not found in scene; skipping pose reset.")
     
     def _get_observations(self) -> dict:
         """Compute observations including camera data.
@@ -252,10 +328,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
         Returns:
             Dictionary of observations
         """
-        print(f"[DEBUG] _get_observations called")
         # Get standard observations from parent
         obs = super()._get_observations()
-        print(f"[DEBUG] super()._get_observations completed")
         
         # Add camera observations if available
         if hasattr(self.scene, 'camera'):
@@ -309,6 +383,16 @@ class GenNBVEnv(ManagerBasedRLEnv):
             "valid_voxels": self.num_valid_voxel_gt,
             "current_coverage": self.get_coverage_ratio(),
         }
+
+        # Update global step count and optionally disable reset look-at after threshold
+        self.global_step_count += 1
+        if (
+            self.use_reset_lookat
+            and self.lookat_disable_step > 0
+            and self.global_step_count >= self.lookat_disable_step
+        ):
+            self.use_reset_lookat = False
+            print(f"[INFO] Auto-disabled reset look-at at step {self.global_step_count} (threshold={self.lookat_disable_step})")
         
         return obs, rewards, terminated, truncated, info
     
@@ -331,6 +415,8 @@ class GenNBVEnv(ManagerBasedRLEnv):
             return
 
         depth = camera_outputs["distance_to_image_plane"]
+        if self.common_step_counter == 0:
+            print(f"[DEBUG] Raw depth min/max (pre-clamp): {depth.min().item():.4f}/{depth.max().item():.4f}")
         if depth.numel() == 0:
             print("[WARN] Camera depth buffer empty, skipping coverage update.")
             return
@@ -340,26 +426,30 @@ class GenNBVEnv(ManagerBasedRLEnv):
         max_depth = getattr(self, "max_depth_distance", 50.0)
         depth = torch.nan_to_num(depth, nan=0.0, posinf=max_depth, neginf=0.0)
         depth = torch.clamp(depth, min=0.0, max=max_depth)
-        # self.depth_buffer = depth.clone() # REMOVED: Do not overwrite deque buffer
+        
+        # Grid size derived from loaded voxel grid
+        grid_size = int(self.grid_gt.shape[1])
         
         # Get Camera Pose
         camera_pos_w = self.scene.sensors["camera"].data.pos_w
         camera_quat_w = self.scene.sensors["camera"].data.quat_w_world
+        if self.common_step_counter == 0:
+            print(f"[DEBUG] cam_pos_w[0]={camera_pos_w[0].tolist()}, cam_quat_w[0]={camera_quat_w[0].tolist()}")
         
         # Import utils locally to avoid circular imports
         from gennbv_lab.utils import backproject_depth_to_world, scanned_pts_to_idx_3D, pose_coord_to_idx_3D, bresenham3D_pycuda, grid_occupancy_tri_cls
         
         # 1. Backproject Depth to 3D Points (World Frame)
         # [num_envs, H, W, 3]
-        points_w = backproject_depth_to_world(depth, camera_pos_w, camera_quat_w)
+        intrinsics = getattr(self.scene.sensors["camera"].data, "intrinsic_matrices", None)
+        points_w = backproject_depth_to_world(depth, camera_pos_w, camera_quat_w, intrinsics=intrinsics)
         
         # Flatten points
         points_w_flat = points_w.reshape(self.num_envs, -1, 3)
         
         # 2. Map to Voxel Indices (Target Points)
         # Transform to Local Frame (relative to env origin)
-        env_origins = self.scene.env_origins.unsqueeze(1) # [num_envs, 1, 3]
-        points_l = points_w_flat - env_origins
+        points_l = points_w_flat
         
         # Convert to list of tensors for utils
         # utils.scanned_pts_to_idx_3D expects list of [N, 3] tensors
@@ -369,7 +459,7 @@ class GenNBVEnv(ManagerBasedRLEnv):
             points_l_list,
             self.range_gt,
             self.voxel_size_gt,
-            map_size=20
+            map_size=grid_size
         )
         
         # 3. Map Camera Pose to Voxel Indices (Source Points)
@@ -380,11 +470,38 @@ class GenNBVEnv(ManagerBasedRLEnv):
             camera_pos_l,
             self.range_gt,
             self.voxel_size_gt,
-            map_size=20
+            map_size=grid_size
         )
         
+        # Early debug: print voxel bounds and in-bounds counts on first steps
+        if self.common_step_counter < 3:
+            xyz_min = self.range_gt[:, 0:3] - 0.5 * self.voxel_size_gt
+            xyz_max = self.range_gt[:, 3:6] + 0.5 * self.voxel_size_gt
+            if intrinsics is not None:
+                print(f"[DEBUG Coverage] intrinsics[0]={intrinsics[0].tolist()}")
+            print(f"[DEBUG Coverage] grid_size={grid_size}, range_gt[0]={self.range_gt[0].tolist()}, "
+                  f"voxel_size_gt[0]={self.voxel_size_gt[0].tolist()}")
+            print(f"[DEBUG Coverage] camera prim={self.scene.sensors['camera'].cfg.prim_path}")
+            for env_i in range(min(2, self.num_envs)):
+                pts_env = points_l_list[env_i]
+                bound_mask = ((pts_env > xyz_min[env_i]) & (pts_env < xyz_max[env_i])).all(dim=-1)
+                in_bounds = int(bound_mask.sum().item())
+                pts_min = pts_env.amin(dim=0).tolist()
+                pts_max = pts_env.amax(dim=0).tolist()
+                print(f"[DEBUG Coverage] Env {env_i} camera_pos_w={camera_pos_w[env_i].tolist()} quat={camera_quat_w[env_i].tolist()}")
+                tgt = pts_idx_all[env_i]
+                tgt_count = tgt.shape[0] if hasattr(tgt, "shape") else 0
+                tgt_min = tgt.min(dim=0).values.tolist() if tgt_count > 0 else None
+                tgt_max = tgt.max(dim=0).values.tolist() if tgt_count > 0 else None
+                pose_idx = pose_idx_3D[env_i].tolist()
+                pose_oob = bool((pose_idx_3D[env_i] < 0).any() or (pose_idx_3D[env_i] >= grid_size).any())
+                print(f"[DEBUG Coverage] Env {env_i}: pts_min={pts_min}, pts_max={pts_max}, "
+                      f"in_bounds_pts={in_bounds}/{pts_env.shape[0]}, "
+                      f"targets={tgt_count}, min_idx={tgt_min}, max_idx={tgt_max}, "
+                      f"pose_idx={pose_idx}, pose_oob={pose_oob}")
+        
         # 4. Raycasting Update
-        occ_grids = torch.zeros(self.num_envs, 20, 20, 20, dtype=torch.float32, device=self.device)
+        occ_grids = torch.zeros(self.num_envs, grid_size, grid_size, grid_size, dtype=torch.float32, device=self.device)
         
         for i in range(self.num_envs):
             # Get valid target points for this env
@@ -402,12 +519,12 @@ class GenNBVEnv(ManagerBasedRLEnv):
             # Raycast (Free Space)
             # bresenham3D_pycuda returns points along the ray
             if PYCUDA_AVAILABLE:
-                ray_cast_paths = bresenham3D_pycuda(pts_source=source, pts_target=targets, map_size=20)
+                ray_cast_paths = bresenham3D_pycuda(pts_source=source, pts_target=targets, map_size=grid_size)
             else:
                 # Fallback to Warp implementation
                 # Note: bresenham3D_warp must be imported/available in utils
                 from gennbv_lab.utils import bresenham3D_warp
-                ray_cast_paths = bresenham3D_warp(pts_source=source, pts_target=targets, map_size=20)
+                ray_cast_paths = bresenham3D_warp(pts_source=source, pts_target=targets, map_size=grid_size)
             
             # Update Log-Odds
             # Free space: -0.05

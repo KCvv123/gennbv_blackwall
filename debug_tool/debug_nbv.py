@@ -25,6 +25,7 @@ def main():
     # Launch Isaac Sim with headless renderer for server environments
     app_launcher = AppLauncher(args_cli)
     simulation_app = app_launcher.app
+    import isaaclab.sim as sim_utils
     import carb
     settings = carb.settings.get_settings()
     settings.set_bool("/app/window/drawMouse", False)
@@ -48,17 +49,33 @@ def main():
     
     # Configure environment
     env_cfg = GenNBVEnvCfg()
-    env_cfg.scene.num_envs = 4 # Small number for debugging
+    env_cfg.scene.num_envs = 1 # keep single env for debug
     env_cfg.scene_offset = 0
     
     # Create environment
     print(f"[INFO] Creating environment with {env_cfg.scene.num_envs} envs...")
     env = GenNBVEnv(cfg=env_cfg, render_mode=None)
+
+    # Debug helper: spawn a visible cube at the center of env_0 to sanity-check camera rendering.
+    # Optionally keep the big cube only during debug; set DEBUG_CUBE=True to render.
+    DEBUG_CUBE = False
+    if DEBUG_CUBE:
+        try:
+            cube_cfg = sim_utils.CuboidCfg(
+                size=(5.0, 5.0, 5.0),
+                visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=(1.0, 0.0, 0.0))
+            )
+            cube_cfg.func("/World/debug_cube", cube_cfg, translation=(0.0, 0.0, 2.5))
+            print(f"[INFO] Spawned big debug cube at (0,0,2.5)")
+        except Exception as e:
+            print(f"[WARN] Failed to spawn debug cube: {e}")
     
     # Reset
     print("[INFO] Resetting environment...")
     obs, _ = env.reset()
     print("[INFO] reset returned")
+
+    # Let the camera follow the drone; no manual override here.
     
     # Check sensors
     print(f"[DEBUG] Checking sensors...")
@@ -85,6 +102,11 @@ def main():
         
         # Debug Prints
         print(f"\n--- Step {i} ---")
+
+        # Camera pose debug (world)
+        if "camera" in env.scene.sensors:
+            cam = env.scene.sensors["camera"]
+            print(f"[CAM] pos_w[0]: {cam.data.pos_w[0].tolist()} quat_w[0]: {cam.data.quat_w_world[0].tolist()}")
         
         # 1. Check Depth
         if hasattr(env.scene, "sensors") and "camera" in env.scene.sensors:
@@ -103,6 +125,19 @@ def main():
                 print(f"[Depth] Min: {depth.min().item():.4f}, Max: {depth.max().item():.4f}, Mean: {depth.mean().item():.4f}")
                 valid_mask = depth > 0.0
                 print(f"[Depth] Valid pixels: {valid_mask.sum().item()} / {depth.numel()} ({valid_mask.float().mean().item()*100:.2f}%)")
+        # Save one RGB snapshot to inspect alignment
+        if i == 0 and hasattr(env.scene, "sensors") and "camera" in env.scene.sensors:
+            cam_out = env.scene.sensors["camera"].data.output
+            if cam_out is not None and "rgb" in cam_out:
+                rgb = cam_out["rgb"]  # [num_envs, H, W, 4], values 0-255 or 0-1
+                rgb_img = rgb[0, ..., :3].detach().cpu()
+                if rgb_img.max() <= 1.0:
+                    rgb_img = (rgb_img * 255.0).clamp(0, 255)
+                rgb_img = rgb_img.byte().numpy()
+                os.makedirs("debug_tool/output", exist_ok=True)
+                from PIL import Image
+                Image.fromarray(rgb_img).save("debug_tool/output/rgb_step0_env0.png")
+                print("[INFO] Saved debug_tool/output/rgb_step0_env0.png")
         
         # 2. Check Prob Grid
         prob_sum = env.prob_grid.abs().sum().item()

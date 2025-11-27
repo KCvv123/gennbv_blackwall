@@ -399,7 +399,7 @@ def scanned_pts_to_idx_3D(pts_target, range_gt, voxel_size_gt, map_size=256):
     """
     Params:
         pts_target: [num_env, num_pts, 3], list of torch.tensor, target points by back-projection
-        range_gt: [num_env, 6], (x_max, x_min, y_max, y_min, z_max, z_min) of N_gt
+        range_gt: [num_env, 6], (x_min, y_min, z_min, x_max, y_max, z_max) of N_gt
         voxel_size_gt: [num_env, 3]
 
     Return:
@@ -407,8 +407,9 @@ def scanned_pts_to_idx_3D(pts_target, range_gt, voxel_size_gt, map_size=256):
     """
     num_env = len(pts_target)
 
-    xyz_max_voxel = range_gt[:, [0,2,4]] + 0.5 * voxel_size_gt
-    xyz_min_voxel = range_gt[:, [1,3,5]] - 0.5 * voxel_size_gt
+    # range_gt stores min bounds first, followed by max bounds.
+    xyz_min_voxel = range_gt[:, 0:3] - 0.5 * voxel_size_gt
+    xyz_max_voxel = range_gt[:, 3:6] + 0.5 * voxel_size_gt
 
     pts_target_idxs = []
     for env_idx in range(num_env):
@@ -448,16 +449,16 @@ def pose_coord_to_idx_3D(poses, range_gt, voxel_size_gt, map_size=256, if_col=Fa
     
     Params:
         poses: [num_step, 3], x-y-z pose
-        range_gt: [num_env, 6], (x_max, x_min, y_max, y_min, z_max, z_min) of N_gt
+        range_gt: [num_env, 6], (x_min, y_min, z_min, x_max, y_max, z_max) of N_gt
         map_size: int, size of the voxel grid (default: 256)
     
     Return:
         poses_idx: [num_env, 3]
     """
     # Extract minimum bounds for each dimension
-    x_min = range_gt[:, 1]  # [num_env]
-    y_min = range_gt[:, 3]  # [num_env]
-    z_min = range_gt[:, 5]  # [num_env]
+    x_min = range_gt[:, 0]  # [num_env]
+    y_min = range_gt[:, 1]  # [num_env]
+    z_min = range_gt[:, 2]  # [num_env]
     
     # Stack minimum bounds
     xyz_min = torch.stack([x_min, y_min, z_min], dim=-1)  # [num_env, 3]
@@ -521,7 +522,7 @@ def get_all_urdf_paths(urdf_dir: str) -> list[str]:
     return urdf_files
 
 
-def backproject_depth_to_world(depth, camera_pos_w, camera_quat_w, fov=90.0, width=64, height=64):
+def backproject_depth_to_world(depth, camera_pos_w, camera_quat_w, fov=90.0, width=64, height=64, intrinsics: torch.Tensor | None = None):
     """
     Backproject depth image to 3D points in world frame.
     
@@ -532,19 +533,28 @@ def backproject_depth_to_world(depth, camera_pos_w, camera_quat_w, fov=90.0, wid
         fov: Field of view in degrees
         width: Image width
         height: Image height
+        intrinsics: Optional [num_envs, 3, 3] intrinsic matrices from the camera sensor
         
     Returns:
         points_w: [num_envs, H, W, 3]
     """
     device = depth.device
     num_envs = depth.shape[0]
+    height, width = depth.shape[1], depth.shape[2]
     
     # Intrinsics
-    # f = W / (2 * tan(FOV / 2))
-    # For 90 deg, tan(45) = 1, so f = W / 2 = 32
-    f = width / (2 * np.tan(np.deg2rad(fov) / 2))
-    cx = width / 2
-    cy = height / 2
+    if intrinsics is not None:
+        fx = intrinsics[:, 0, 0]
+        fy = intrinsics[:, 1, 1]
+        cx = intrinsics[:, 0, 2]
+        cy = intrinsics[:, 1, 2]
+    else:
+        # f = W / (2 * tan(FOV / 2))
+        # For 90 deg, tan(45) = 1, so f = W / 2 = 32
+        f = width / (2 * np.tan(np.deg2rad(fov) / 2))
+        fx = fy = torch.full((num_envs,), f, device=device)
+        cx = torch.full((num_envs,), width / 2, device=device)
+        cy = torch.full((num_envs,), height / 2, device=device)
     
     # Meshgrid
     u, v = torch.meshgrid(torch.arange(width, device=device), torch.arange(height, device=device), indexing='xy')
@@ -560,9 +570,10 @@ def backproject_depth_to_world(depth, camera_pos_w, camera_quat_w, fov=90.0, wid
     u = u.unsqueeze(0).expand(num_envs, -1, -1)
     v = v.unsqueeze(0).expand(num_envs, -1, -1)
     
+    # Assume ROS optical frame: +Z forward, +X right, +Y down (image v grows downwards)
     z_c = depth
-    x_c = (u - cx) * z_c / f
-    y_c = (v - cy) * z_c / f
+    x_c = (u - cx.view(-1, 1, 1)) * depth / fx.view(-1, 1, 1)
+    y_c = (v - cy.view(-1, 1, 1)) * depth / fy.view(-1, 1, 1)
     
     # Stack: [num_envs, H, W, 3]
     points_c = torch.stack([x_c, y_c, z_c], dim=-1)

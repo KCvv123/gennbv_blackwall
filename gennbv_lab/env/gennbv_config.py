@@ -160,13 +160,17 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     scene_obj_dir: str = "data_gennbv/train/obj/houses3k"
 
     # Sensor range tuning (used to clamp invalid depth returns)
-    max_depth_distance: float = 5.0
+    max_depth_distance: float = 20.0
+    # Whether to force the camera to look at the voxel center on reset (helps get signal early)
+    use_reset_lookat: bool = True
+    # Automatically disable the reset-lookat after this many env steps (0 = never disable)
+    lookat_disable_step: int = 5000
 
     # Default spawn pose/action indices replicated from original config
     # Drone initial indices/pose (inside voxel grid, looking downward)
     init_action_idx: tuple[float, float, float, float, float, float] = (40.0, 40.0, 10.0, 0.0, 0.0, 0.0)
     init_pose_buf: tuple[float, float, float, float, float, float] = (
-        0.0, 0.0, 2.0, 0.0, -0.5 * math.pi, 0.0
+        0.0, 0.0, 3.0, 0.0, -0.5 * math.pi, 0.0
     )
 
     # Temporal stacking settings
@@ -200,9 +204,25 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
             width=64,
             data_types=["rgb", "distance_to_image_plane"],
             spawn=sim_utils.PinholeCameraCfg(
-                focal_length=240.0, focus_distance=400.0, horizontal_aperture=20.955, clipping_range=(0.1, 1.0e5)
+                focal_length=32.0,
+                focus_distance=400.0,
+                horizontal_aperture=32.0,
+                clipping_range=(0.1, 20.0),
             ),
-            offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.1), rot=(1.0, 0.0, 0.0, 0.0), convention="ros"),
+            # Mount camera facing downward like the original GenNBV setup
+            offset=CameraCfg.OffsetCfg(
+                pos=(0.0, 0.0, 0.1),
+                rot=(0.70710678, 0.70710678, 0.0, 0.0),  # ROS convention, +90 deg about X
+                convention="ros",
+            ),
+            update_latest_camera_pose=True,
+        )
+
+        # Add a simple distant light for visibility in headless renders
+        self.scene.light = AssetBaseCfg(
+            prim_path="/World/light",
+            spawn=sim_utils.DistantLightCfg(intensity=5000.0, color=(1.0, 1.0, 1.0)),
+            init_state=AssetBaseCfg.InitialStateCfg(pos=(0.0, 0.0, 500.0)),
         )
         
         # Add contact sensor to drone
