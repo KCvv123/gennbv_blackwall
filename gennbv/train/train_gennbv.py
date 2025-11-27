@@ -65,7 +65,7 @@ def main():
         {
             "name": "--target_kl",
             "type": float,
-            "default": 0.05
+            "default": 0.02
         },
         {
             "name": "--vf_coeff",
@@ -80,7 +80,7 @@ def main():
         {
             "name": "--lr",
             "type": float,
-            "default": 1e-4
+            "default": 5e-5
         },
         {
             "name": "--unflatten_terrain",
@@ -175,9 +175,9 @@ def main():
             n_steps=args.n_steps,  # steps to collect in each env
             n_epochs=args.n_epochs,
             batch_size=args.batch_size,
-            clip_range=0.2,
+            clip_range=0.15,
             vf_coef=args.vf_coeff,
-            clip_range_vf=0.2,
+            clip_range_vf=0.15,
             ent_coef=args.ent_coeff,
             tensorboard_log=log_dir,
             create_eval_env=False,

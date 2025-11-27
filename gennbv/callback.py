@@ -24,10 +24,17 @@ def update_mean_var_count(mean, var, count, batch_mean, batch_var, batch_count):
 
 class BestCKPTCallback(CheckpointCallback):
     def __init__(
-        self, save_freq: int, save_path: str, name_prefix: str = "rl_model", verbose: int = 0, key_list: list = None
+        self,
+        save_freq: int,
+        save_path: str,
+        name_prefix: str = "rl_model",
+        verbose: int = 0,
+        key_list: list = None,
+        log_freq: int = 1000,
     ):
         key_list = key_list or []
         self.rollout_count = 0
+        self.log_freq = log_freq
         super(BestCKPTCallback, self).__init__(save_freq, save_path, name_prefix, verbose)
         self.key_highest_value = {k: 0. for k in key_list}
 
@@ -71,7 +78,34 @@ class BestCKPTCallback(CheckpointCallback):
 
 
 class ReconstructionCallBack(BestCKPTCallback):
-    pass
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.best_coverage = 0.0
+
+    def _on_step(self) -> bool:
+        # Log coverage/probability stats at a reduced frequency
+        if self.n_calls % self.log_freq == 0:
+            try:
+                env = self.training_env.envs[0]  # unwrap VecEnv
+                # Coverage
+                if hasattr(env, "get_coverage_ratio"):
+                    coverage = env.get_coverage_ratio().mean().item()
+                    self.logger.record("reconstruction/coverage_ratio", coverage)
+                    if coverage > self.best_coverage and self.verbose > 0:
+                        self.best_coverage = coverage
+                        print(f"New best coverage: {self.best_coverage:.4f}")
+                # Prob grid stats
+                if hasattr(env, "prob_grid"):
+                    prob_grid = env.prob_grid
+                    mean_prob = torch.sigmoid(prob_grid).mean().item()
+                    known_ratio = (torch.abs(prob_grid) > 0.1).float().mean().item()
+                    self.logger.record("reconstruction/mean_prob", mean_prob)
+                    self.logger.record("reconstruction/known_ratio", known_ratio)
+            except Exception as e:
+                if self.verbose > 0:
+                    print(f"[WARN] ReconstructionCallBack logging failed: {e}")
+        # Continue with base behavior (checkpointing)
+        return super()._on_step()
 
 
 class BaseWrapper(gym.Wrapper):

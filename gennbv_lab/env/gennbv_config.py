@@ -164,7 +164,7 @@ class GenNBVEnvCfg(ManagerBasedRLEnvCfg):
     # Whether to force the camera to look at the voxel center on reset (helps get signal early)
     use_reset_lookat: bool = True
     # Automatically disable the reset-lookat after this many env steps (0 = never disable)
-    lookat_disable_step: int = 1000
+    lookat_disable_step: int = 5000
 
     # Default spawn pose/action indices replicated from original config
     # Drone initial indices/pose (inside voxel grid, looking downward)

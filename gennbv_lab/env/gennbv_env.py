@@ -105,7 +105,9 @@ class GenNBVEnv(ManagerBasedRLEnv):
             # Spawn the asset
             # We use the env_origins from the scene to place it correctly
             # Actually, since we are spawning UNDER /World/envs/env_{i}, 
-            spawn_cfg.func(prim_path, spawn_cfg)
+            # Place house at the environment origin (InteractiveScene doesn't offset custom spawns automatically)
+            translation = self.scene.env_origins[i].tolist() if hasattr(self.scene, "env_origins") else None
+            spawn_cfg.func(prim_path, spawn_cfg, translation=translation)
 
         print(f"[GenNBVEnv] Successfully spawned {self.num_envs} houses.")
         # Store scene names for logging
